@@ -1,0 +1,1854 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>זירת הארמית</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="cloud.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Suez+One&family=Heebo:wght@400;600;800&family=Frank+Ruhl+Libre:wght@700;900&display=swap">
+<style>
+/* Layout: one-screen arena — setup panel, then a stage with the word in the center and player buzzers below. Deliberately single dark theme (arcade night in the beit midrash). */
+:root{
+  --bg:#120b2e; --bg2:#1d1250; --ink:#fff8ec; --muted:#b9b0e0;
+  --gold:#ffc83d; --line:rgba(255,255,255,.14); --glass:rgba(255,255,255,.07);
+  --good:#3ee08f; --bad:#ff4d6d; --leather:#7a2e1c;
+  --display:"Suez One","Frank Ruhl Libre",serif;
+  --body:"Heebo",system-ui,sans-serif;
+  --aram:"Frank Ruhl Libre","David",serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;direction:rtl;overflow-x:hidden}
+#fx{position:fixed;inset:0;z-index:0;pointer-events:none;width:100%;height:100%}
+#burst{position:fixed;inset:0;z-index:50;pointer-events:none;width:100%;height:100%}
+.wrap{position:relative;z-index:1;max-width:1150px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(2.2rem,6vw,4rem);margin:0;line-height:1.05;text-wrap:balance;
+  background:linear-gradient(90deg,#ff5d8f,var(--gold),#35c9ff,#7cf05a,#ff5d8f);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 8s linear infinite}
+@keyframes shine{to{background-position:300% 0}}
+.sub{color:var(--muted);margin:.4rem 0 0;max-width:62ch}
+body.playing .sub{display:none}
+body.playing #joinAsPlayer{display:none}
+body.playing header{margin-bottom:10px}
+body.playing h1{font-size:clamp(1.6rem,4vw,2.4rem)}
+body.playing .stage{padding-block:18px 16px}
+body.playing .word{font-size:clamp(2.4rem,8vw,4.8rem)}
+header{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:22px}
+.fsnote{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:80;background:rgba(0,0,0,.8);color:var(--ink);padding:10px 16px;border-radius:12px;font-weight:600;max-width:90vw;text-align:center}
+:fullscreen body,body:fullscreen{overflow-y:auto}
+.iconbtn{background:var(--glass);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 .9rem var(--body);cursor:pointer}
+.panel{background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1px solid var(--line);border-radius:22px;padding:20px;backdrop-filter:blur(6px)}
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+.grid>*{min-width:0}
+.full{grid-column:1/-1}
+.lbl{display:block;font-weight:800;margin-bottom:6px;letter-spacing:.02em}
+.hint{color:var(--muted);font-size:.85rem;margin:6px 0 0}
+textarea,input[type=text],input[type=number],select{width:100%;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:1rem var(--body);padding:10px 12px}
+textarea{min-height:150px;resize:vertical;font-family:var(--aram);font-size:1.15rem;line-height:1.6}
+textarea:focus,input:focus,select:focus,button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{border:0;border-radius:14px;padding:12px 20px;font:800 1.05rem var(--body);cursor:pointer;color:#1a0f3a;background:var(--gold);box-shadow:0 6px 0 #b8861a;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #b8861a}
+.btn.alt{background:#35c9ff;box-shadow:0 6px 0 #1a7fa8}
+.btn.ghost{background:var(--glass);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
+.btn[disabled]{opacity:.5;cursor:wait}
+.big{font-size:1.4rem;padding:16px 34px}
+.words{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto;padding-left:4px;margin-top:12px}
+.wordrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;align-items:center;background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:12px;padding:6px 8px;animation:pop .35s ease}
+.wordrow .w{font-family:var(--aram);font-size:1.2rem;font-weight:900;color:var(--gold);overflow-wrap:anywhere}
+.wordrow input{padding:6px 8px;font-size:.95rem}
+.wordrow input.empty{border-color:var(--bad)}
+.wordrow button{background:none;border:0;color:var(--muted);font-size:1.2rem;cursor:pointer}
+.empty-list{color:var(--muted);padding:20px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+.status{min-height:1.4em;margin-top:8px;font-weight:600}
+.status.err{color:var(--bad)}.status.ok{color:var(--good)}
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:8px;margin-top:10px}
+.teamcfg{display:flex;gap:8px;align-items:center;border-radius:12px;padding:8px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);animation:pop .3s}
+.teamcfg input[type=text]{padding:6px 8px;min-width:0}
+.teamcfg.absent{border-style:dashed;background:transparent;opacity:.55}
+.teamcfg .who{flex:1;min-width:6em;font-weight:800;overflow-wrap:break-word;cursor:pointer}
+.teamcfg .rm{background:none;border:0;color:var(--muted);font-size:.95rem;cursor:pointer;padding:2px 3px;flex:none}
+.teamcfg .keycap{flex:none}
+@media (max-width:480px){.teamcfg{gap:4px;padding:6px}.teamcfg .keycap{font-size:.68rem;padding:3px 5px}.teamcfg .who{min-width:4em}}
+.teamcfg .rm.sure{color:var(--bad);font-weight:800;font-size:.8rem}
+.keycap{font:800 .8rem var(--body);background:var(--c);color:#14092e;border-radius:8px;padding:4px 7px;white-space:nowrap}
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:14px}
+@media (max-width:520px){.settings{grid-template-columns:1fr 1fr}}
+.pgrid{display:grid;grid-template-columns:1fr 1.3fr;gap:16px}
+@media (max-width:720px){.pgrid{grid-template-columns:1fr}}
+.pgrid>*{min-width:0}
+.lbl.small{font-size:.9rem}
+.ptext{min-height:120px;font-size:1.05rem}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--gold)}
+.source{color:var(--gold);font-weight:600;font-size:.95rem}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:12px}
+.libcard{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:14px;background:rgba(0,0,0,.22);border:1px solid var(--line);min-width:0;animation:pop .3s}
+.libcard.active{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.libcard .nm{font-family:var(--display);font-size:1.15rem;overflow-wrap:anywhere}
+.libcard .meta{color:var(--muted);font-size:.85rem}
+.libcard .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.mini{border:1px solid var(--line);background:var(--glass);color:var(--ink);border-radius:10px;padding:6px 10px;font:700 .85rem var(--body);cursor:pointer}
+.mini.go{background:var(--gold);color:#1a0f3a;border-color:transparent}
+.mini.del{color:var(--bad)}
+.mini.del.sure{background:var(--bad);color:#fff}
+.board{margin:14px auto 0;max-width:640px}
+.board li{font-size:.95rem}
+.opt.picked{outline:4px dashed #fff;outline-offset:3px}
+.pnames{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:10px}
+.pnames .btn{color:#14092e}
+.pnames .btn.ghost{color:var(--ink)}
+.gate{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;max-width:900px;margin:0 auto}
+.gatecard{display:flex;flex-direction:column;gap:6px}
+.gname{font-family:var(--display);font-size:2rem;color:var(--gold)}
+.adminbadge{font:800 .85rem var(--body);color:#14092e;background:var(--gold);border-radius:999px;padding:7px 12px}
+input[type=password]{width:100%;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:1rem var(--body);padding:10px 12px}
+#game.hostmode .timer,#game.hostmode #stage,#game.hostmode #buzzers,#game.hostmode #skipBtn{display:none}
+.hosthead{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.hostcode{font-family:var(--display);font-size:clamp(3rem,10vw,5.5rem);line-height:1;color:var(--gold);letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.live{max-width:none;margin-top:12px}
+.live li{font-size:1.1rem;padding:12px 16px;background:linear-gradient(to left,color-mix(in srgb,var(--c) 38%,transparent) var(--p),color-mix(in srgb,var(--c) 10%,transparent) var(--p))}
+.live li.flash{animation:rowflash .9s ease}
+@keyframes rowflash{30%{transform:scale(1.03);box-shadow:0 0 30px var(--c)}}
+.rest li.me{outline:2px solid #fff}
+#fsBtn2{display:none!important}   /* the header already has a fullscreen button */
+.activegame{margin:4px 0 0;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--gold) 16%,transparent);border:1px solid var(--gold);font-weight:700}
+.activegame small{color:var(--muted);font-weight:600}
+.assist{padding:12px;border-radius:14px;border:1px dashed var(--line);margin:6px 0 14px}
+#micBtn.on{background:var(--bad);color:#fff;border-color:transparent}
+.setuptitle{font-family:var(--display);font-size:1.25rem;color:var(--gold);text-align:left}
+.setuptitle small{display:block;font-family:var(--body);font-size:.8rem;color:var(--muted)}
+.libcard.preset{border-style:dashed}
+.example-tag{display:inline-block;font-size:.75rem;background:var(--glass);border:1px dashed var(--line);border-radius:999px;padding:2px 10px;color:var(--muted);margin-inline-start:8px;font-weight:600}
+
+/* ---------- game stage ---------- */
+#game{display:flex;flex-direction:column;gap:16px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.qcount{font-family:var(--display);font-size:1.3rem;color:var(--muted)}
+.timer{height:12px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--bad),var(--gold),var(--good));transform-origin:right;transition:transform .1s linear}
+.stage{position:relative;text-align:center;padding:30px 16px 24px;border-radius:28px;background:radial-gradient(ellipse at 50% 0%,rgba(255,200,61,.25),transparent 60%),linear-gradient(180deg,var(--bg2),rgba(18,11,46,.6));border:1px solid var(--line);overflow:hidden}
+.stage.shake{animation:shake .45s}
+.stage.glowwin{animation:stageglow 1.2s ease}
+@keyframes shake{20%,60%{transform:translateX(-12px)}40%,80%{transform:translateX(12px)}}
+@keyframes stageglow{30%{box-shadow:0 0 80px 10px var(--wc),inset 0 0 60px var(--wc)}}
+.ask{color:var(--muted);font-weight:600;letter-spacing:.04em}
+.word{font-family:var(--aram);font-weight:900;font-size:clamp(2.6rem,10vw,6rem);line-height:1.1;margin:.15em 0 .25em;color:var(--ink);text-shadow:0 0 30px rgba(255,200,61,.55),0 4px 0 #3b2390;overflow-wrap:anywhere}
+.word span{display:inline-block;animation:drop .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes drop{from{transform:translateY(-60px) scale(.4) rotate(-20deg);opacity:0}}
+.buzzed{min-height:2.2em;font-family:var(--display);font-size:1.4rem}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:560px){.opts{grid-template-columns:1fr}}
+.opt{position:relative;border:0;border-radius:18px;padding:18px 18px 18px 52px;font:800 1.15rem var(--body);color:#170c3a;cursor:pointer;text-align:right;min-height:72px;
+  box-shadow:0 7px 0 rgba(0,0,0,.35);transition:transform .1s,filter .2s,opacity .3s;animation:pop .4s ease both}
+.opt:nth-child(1){background:#ff7aa6}.opt:nth-child(2){background:#5ad6ff}.opt:nth-child(3){background:#ffc34d}.opt:nth-child(4){background:#93f37a}
+.opt:nth-child(2){animation-delay:.07s}.opt:nth-child(3){animation-delay:.14s}.opt:nth-child(4){animation-delay:.21s}
+.opt b{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:8px;background:rgba(0,0,0,.2);display:grid;place-items:center;font-size:1rem}
+.opt:hover:not([disabled]){transform:translateY(-3px)}
+.opt[disabled]{cursor:default}
+.opt.dim{opacity:.35;filter:saturate(.3)}
+.opt.right{outline:5px solid #fff;animation:winpulse .7s ease 2}
+.opt.wrong{filter:grayscale(1) brightness(.6);text-decoration:line-through}
+@keyframes winpulse{50%{transform:scale(1.05)}}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.buzzers{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px 12px}
+.buzzers.many{grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
+@media (max-width:640px){.buzzers.many{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}
+.buzzers.many .buzz .sc{font-size:1.7rem}
+.buzz{position:relative;border:0;border-radius:22px;padding:14px 8px 10px;cursor:pointer;color:#14092e;background:var(--c);box-shadow:0 8px 0 color-mix(in srgb,var(--c) 55%,#000);font-family:var(--body);transition:transform .08s,box-shadow .2s,opacity .3s;min-width:0}
+.buzz:active{transform:translateY(5px);box-shadow:0 3px 0 color-mix(in srgb,var(--c) 55%,#000)}
+.buzz .nm{font:800 1rem var(--body);display:block;overflow-wrap:anywhere}
+.buzz .sc{font-family:var(--display);font-size:2.1rem;display:block;font-variant-numeric:tabular-nums;line-height:1.1}
+.buzz .k{font-size:.72rem;font-weight:800;opacity:.75}
+.buzz .streak{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:#fff;color:#a3133f;border-radius:99px;padding:2px 9px;font:800 .78rem var(--body);white-space:nowrap;animation:pop .3s;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.buzz.active{animation:glow .6s ease-in-out infinite alternate;transform:scale(1.06)}
+@keyframes glow{to{box-shadow:0 8px 0 color-mix(in srgb,var(--c) 55%,#000),0 0 40px 10px var(--c)}}
+.buzz.out{opacity:.3}
+.buzz.queued{outline:3px dashed #fff;outline-offset:3px}
+.buzz .badge{position:absolute;bottom:-11px;left:50%;transform:translateX(-50%);background:#14092e;color:#fff;border:2px solid var(--c);border-radius:99px;padding:1px 9px;font:800 .75rem var(--body);white-space:nowrap;animation:pop .25s}
+.buzz.answered{filter:saturate(.75)}
+.buzz.leader::after{content:"";position:absolute;top:-8px;right:-6px;width:26px;height:26px;background:var(--gold);clip-path:polygon(0 100%,0 30%,25% 60%,50% 10%,75% 60%,100% 30%,100% 100%);filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+.float{position:fixed;z-index:60;font-family:var(--display);font-size:2.4rem;pointer-events:none;animation:floatup 1.2s ease-out forwards;text-shadow:0 3px 0 rgba(0,0,0,.4);transform:translateX(-50%)}
+@keyframes floatup{to{transform:translate(-50%,-120px) scale(1.4);opacity:0}}
+.reveal{margin-top:6px;color:var(--gold);font-weight:800;min-height:1.4em}
+.ctrl{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+
+/* ---------- Gemara stamp ---------- */
+.stamp{position:fixed;inset:0;z-index:70;display:grid;place-items:center;pointer-events:none}
+.stamp .card{text-align:center;padding:18px 34px 16px;border-radius:20px;border:5px double currentColor;background:rgba(18,11,46,.96);transform:rotate(-7deg);animation:stampin .55s cubic-bezier(.2,1.8,.4,1) both, stampout .4s ease 1.7s forwards;max-width:min(90vw,640px)}
+.stamp .ttl{font-family:var(--aram);font-weight:900;font-size:clamp(2.6rem,10vw,5.4rem);line-height:1;text-shadow:0 0 24px currentColor}
+.stamp .exp{font:600 clamp(1rem,3vw,1.3rem) var(--body);color:var(--ink);margin-top:8px}
+.stamp .who{font-family:var(--display);font-size:1.2rem;margin-top:4px;color:var(--ink);opacity:.85}
+.sage{display:block;width:clamp(96px,22vw,140px);height:auto;margin:0 auto 4px;transform-origin:50% 90%}
+.sage.happy{animation:laugh .32s ease-in-out .35s 6 alternate}
+.sage.sad{animation:sigh 1.8s ease .3s forwards}
+.sage .tear{animation:tear 1.3s ease-in .6s infinite;opacity:0}
+@keyframes laugh{from{transform:rotate(-7deg) translateY(0)}to{transform:rotate(7deg) translateY(-7px)}}
+@keyframes sigh{0%{transform:none}25%{transform:translateY(6px) rotate(-5deg)}50%{transform:translateY(6px) rotate(5deg)}75%{transform:translateY(8px) rotate(-3deg)}100%{transform:translateY(8px)}}
+@keyframes tear{0%{opacity:0;transform:translateY(0)}15%{opacity:1}100%{opacity:0;transform:translateY(34px)}}
+@keyframes stampin{from{transform:rotate(-25deg) scale(3);opacity:0}}
+@keyframes stampout{to{transform:rotate(-7deg) scale(.7);opacity:0}}
+
+/* ---------- streak banner ---------- */
+.banner{position:fixed;left:0;right:0;top:18%;z-index:65;pointer-events:none;text-align:center;font-family:var(--display);font-size:clamp(1.6rem,6vw,3.2rem);color:#14092e;background:linear-gradient(90deg,transparent,var(--gold) 20%,var(--gold) 80%,transparent);padding:10px 0;animation:sweep 2.2s ease forwards}
+@keyframes sweep{0%{transform:translateX(100%)}20%,80%{transform:translateX(0)}100%{transform:translateX(-100%)}}
+
+/* ---------- podium ---------- */
+#end{text-align:center}
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:14px;margin:30px 0 20px;flex-wrap:wrap}
+.pod{width:min(170px,28vw);border-radius:18px 18px 6px 6px;background:var(--c);color:#14092e;padding:14px 8px;display:flex;flex-direction:column;justify-content:flex-start;gap:2px;animation:rise .9s cubic-bezier(.2,1.4,.4,1) both;transform-origin:bottom}
+.pod .place{font-family:var(--display);font-size:2.6rem;line-height:1}
+.pod .nm{font-weight:800;overflow-wrap:anywhere}
+.pod .title{font:600 .85rem var(--body);opacity:.85}
+.pod .sc{font-family:var(--display);font-size:1.6rem}
+@keyframes rise{from{transform:scaleY(0);opacity:0}}
+.rest{list-style:none;padding:0;margin:0 auto 26px;max-width:520px;display:flex;flex-direction:column;gap:6px}
+.rest li{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 14px;border-radius:12px;background:color-mix(in srgb,var(--c) 22%,transparent);border:1px solid var(--c);text-align:right;animation:pop .4s both}
+.rest .p{font-family:var(--display);font-size:1.2rem}
+.rest .s{font-family:var(--display);font-variant-numeric:tabular-nums}
+.rest small{color:var(--muted)}
+.crown{font-family:var(--display);font-size:clamp(2rem,7vw,3.6rem);color:var(--gold);text-shadow:0 0 30px rgba(255,200,61,.7);animation:pop .6s}
+.endsub{color:var(--muted);font-weight:600}
+a{color:#35c9ff}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<canvas id="fx"></canvas>
+<canvas id="burst"></canvas>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>זירת הארמית</h1>
+      <p class="sub">תחרות לחצנים על מילים בארמית של הגמרא, לעד 10 משתתפים. הכניסו מילים, קבלו תרגומים, וצאו לקרב.</p>
+    </div>
+    <div class="row"><span class="adminbadge" id="adminBadge" hidden>מצב מנהל</span><button class="iconbtn" id="adminOut" type="button" hidden>יציאה ממצב מנהל</button><button class="iconbtn" id="joinAsPlayer" type="button" hidden>אני תלמיד – הצטרף ממחשב אחר</button><button class="iconbtn" id="fsBtn" type="button" hidden>מסך מלא</button><button class="iconbtn" id="muteBtn" type="button">צליל: פועל</button></div>
+  </header>
+
+  <!-- ============ SETUP ============ -->
+  <!-- ============ GATE: who is at this computer? ============ -->
+  <section id="gate">
+    <div class="gate">
+      <div class="panel gatecard">
+        <div class="gname">תלמידים</div>
+        <div id="gCode">
+          <label class="lbl small" for="siteCode">קוד הכניסה לאתר</label>
+          <input type="password" id="siteCode" autocomplete="off">
+          <p class="hint">את הקוד מקבלים מהמורה. במחשב הזה צריך להקליד אותו פעם אחת.</p>
+        </div>
+        <button class="btn alt big" id="gateJoin" type="button" style="margin-top:10px">כניסה למשחק</button>
+        <div class="status" id="codeStatus" role="status"></div>
+      </div>
+      <div class="panel gatecard">
+        <div class="gname">מנהל</div>
+        <p class="hint" style="margin-top:0">רק המנהל רואה את רשימת המילים והתשובות, משנה הגדרות ומפעיל משחק.</p>
+        <label class="lbl small" for="adminPass">סיסמת מנהל</label>
+        <input type="password" id="adminPass" autocomplete="off">
+        <button class="btn" id="adminLogin" type="button" style="margin-top:10px">כניסה</button>
+        <div class="status" id="gateStatus" role="status"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ADMIN HOME: the library ============ -->
+  <section id="home" hidden>
+    <div class="panel">
+      <span class="lbl" style="font-size:1.3rem">הספרייה שלי</span>
+      <p class="hint" style="margin-top:0">בחרו משחק לעריכה או להפעלה, או צרו משחק חדש עם מילים משלו.</p>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="libName" maxlength="60" placeholder="שם למשחק החדש, למשל: סוכה ב – כיתה ה'" style="flex:1 1 260px;width:auto" aria-label="שם למשחק החדש">
+        <button class="btn alt big" id="libNew" type="button">➕ משחק חדש</button>
+      </div>
+      <div class="status" id="libStatus" role="status"></div>
+      <div class="lib" id="libList"></div>
+      <span class="lbl" style="margin-top:18px">רשימות מוכנות</span>
+      <div class="lib" id="presetList"></div>
+      <p class="hint" id="libWhere"></p>
+    </div>
+  </section>
+
+  <section id="setup" class="grid" hidden>
+    <div class="panel full setupbar">
+      <div class="row" style="justify-content:space-between">
+        <button class="btn ghost" id="toHome" type="button">→ חזרה לספרייה</button>
+        <div class="setuptitle" id="setupTitle"></div>
+      </div>
+      <div class="row" id="saveRow" style="margin-top:10px">
+        <input type="text" id="saveName" maxlength="60" placeholder="שם לשמירה בספרייה" style="flex:1 1 220px;width:auto" aria-label="שם לשמירה בספרייה">
+        <button class="btn" id="libSave" type="button">שמור כמשחק בספרייה</button>
+      </div>
+      <div class="status" id="saveStatus" role="status"></div>
+    </div>
+
+    <div class="panel">
+      <label class="lbl" for="wordInput">מילים בארמית</label>
+      <textarea id="wordInput" placeholder="מילה בכל שורה, למשל:&#10;איבעיא להו&#10;תיובתא&#10;או עם תרגום משלכם:  הכא = כאן"></textarea>
+      <p class="hint">מילה או ביטוי בכל שורה. רוצים לקבוע תרגום בעצמכם? כתבו <b>מילה = תרגום</b>.</p>
+      <div class="row" style="margin-top:10px">
+        <button class="btn alt" id="translateBtn" type="button">הוסף לרשימה</button>
+        <button class="btn ghost" id="clearBtn" type="button">נקה רשימה</button>
+        <button class="btn ghost" id="exampleBtn" type="button">מילים כלליות</button>
+        <button class="btn ghost" id="bmBtn" type="button">בבא מציעא כד ע"ב</button>
+      </div>
+      <div class="status" id="status" role="status"></div>
+      <p class="hint">אפשר לבקש מ-Claude רשימה בצורה <b>מילה = תרגום</b>, להדביק אותה כאן וללחוץ "הוסף לרשימה".</p>
+    </div>
+
+    <div class="panel">
+      <span class="lbl">רשימת המשחק <span id="wc"></span><span class="example-tag" id="exTag"></span></span>
+      <div class="words" id="words"></div>
+    </div>
+
+    <div class="panel full passage" hidden><!-- needs Claude, which is not available on this site -->
+      <span class="lbl">מילים מתוך קטע גמרא</span>
+      <div class="assist">
+        <label class="lbl small" for="assistInput">הוראה ל-Claude, בכתב או בקול</label>
+        <div class="row">
+          <input type="text" id="assistInput" placeholder='למשל: בבא מציעא כד ע"ב, מ"תא שמע המוצא מעות" עד "תא שמע" הבא, כל המילים' style="flex:1 1 260px;width:auto">
+          <button class="mini" id="micBtn" type="button" hidden>🎤 דברו</button>
+          <button class="btn alt" id="assistBtn" type="button">בצע</button>
+        </div>
+        <div class="status" id="assistStatus" role="status"></div>
+        <div class="row" id="assistLinks" hidden style="margin-top:6px">
+          <a id="sefLink" href="https://www.sefaria.org/" target="_blank" rel="noopener">פתיחת הקטע בספריא</a>
+          <button class="mini go" id="copyExt" type="button">העתק הוראה לתוסף Claude בכרום</button>
+        </div>
+        <textarea id="extText" readonly hidden style="min-height:90px;margin-top:6px;font-family:var(--body);font-size:.95rem"></textarea>
+        <p class="hint">Claude מבין את ההוראה וממלא את פרטי הקטע. לדיוק מלא, הטקסט עצמו צריך להגיע מהגמרא: פתחו את הקטע בספריא והעתיקו אותו לתיבה למטה, או הדביקו את ההוראה לתוסף Claude בכרום, והוא יעשה זאת לבד.</p>
+      </div>
+      <div class="pgrid">
+        <div>
+          <label class="lbl small" for="passageRef">איזה קטע?</label>
+          <input type="text" id="passageRef" placeholder='למשל: בבא מציעא כד ע"ב, מ"ת"ש המוצא מעות" עד "ת"ש" הבא'>
+          <label class="lbl small" for="passageCount" style="margin-top:10px">כמה מילים להוציא?</label>
+          <select id="passageCount" style="width:auto"><option>8</option><option selected>12</option><option>16</option><option>20</option><option value="60">כל המילים בארמית</option></select>
+        </div>
+        <div>
+          <label class="lbl small" for="passageText">טקסט הקטע (מומלץ מאוד)</label>
+          <textarea id="passageText" class="ptext" placeholder="העתיקו לכאן את לשון הגמרא של הקטע, מספריא, מפורטל הדף היומי או מכל מקור אחר. כך המילים יילקחו בדיוק מהקטע."></textarea>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn alt" id="passageBtn" type="button">הוצא מילים מהקטע</button>
+        <label class="row" style="gap:6px;font-weight:600"><input type="checkbox" id="passageReplace" checked> להחליף את הרשימה הקיימת</label>
+      </div>
+      <div class="status" id="passageStatus" role="status"></div>
+      <p class="hint">בלי טקסט מודבק, Claude ינסה לזהות את הקטע מהזיכרון, ואז חשוב לבדוק את המילים מול הגמרא לפני המשחק.</p>
+    </div>
+
+    <div class="panel full">
+      <span class="lbl">התלמידים שלי <span id="presentCount" class="example-tag"></span></span>
+      <div class="row" style="justify-content:space-between">
+        <span class="hint" style="margin:0">מי חסר היום? הורידו לו את הסימון והוא לא ישתתף. עד 10 משתתפים בכל משחק.</span>
+        <div class="row"><button class="mini" id="allIn" type="button">כולם נוכחים</button><button class="mini" id="allOut" type="button">נקה סימון</button></div>
+      </div>
+      <div class="teams" id="teamCfg"></div>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="newStudent" maxlength="18" placeholder="שם תלמיד חדש" style="flex:1 1 200px;width:auto" aria-label="שם תלמיד חדש">
+        <button class="mini go" id="addStudent" type="button">הוסף לרשימה הקבועה</button>
+      </div>
+      <div class="status" id="rosterStatus" role="status"></div>
+      <div class="settings">
+        <div><label class="lbl" for="qMode">כמה שאלות?</label>
+          <select id="qMode"><option value="all" id="qAllOpt">כל המילים ברשימה</option><option value="rep">כל מילה כמה פעמים</option><option value="num">מספר מסוים</option></select>
+          <select id="qReps" aria-label="כמה פעמים כל מילה" hidden style="margin-top:8px"><option value="2">כל מילה 2 פעמים</option><option value="3">כל מילה 3 פעמים</option><option value="4">כל מילה 4 פעמים</option><option value="5">כל מילה 5 פעמים</option></select>
+          <input type="number" id="qNum" min="1" max="200" value="10" aria-label="מספר שאלות" hidden style="margin-top:8px"></div>
+        <div><label class="lbl" for="qTime">שניות לשאלה</label><input type="number" id="qTime" min="5" max="60" value="15"></div>
+        <div><label class="lbl" for="mode">כיוון</label>
+          <select id="mode"><option value="a2h">ארמית ← עברית</option><option value="h2a">עברית ← ארמית</option><option value="mix">מעורב</option></select></div>
+        <div><label class="lbl" for="deviceMode">על איזה מחשב?</label>
+          <select id="deviceMode"><option value="multi" selected>כל תלמיד במחשב שלו (ברירת מחדל)</option><option value="one">מחשב אחד לכולם</option></select></div>
+        <div><label class="lbl" for="playMode">שיטת משחק</label>
+          <select id="playMode"><option value="all">כולם עונים – מהיר מקבל יותר</option><option value="first">הראשון שלוחץ עונה</option></select></div>
+        <div><label class="lbl" for="boardVis">מי רואה את לוח הניקוד (בכמה מחשבים)?</label>
+          <select id="boardVis"><option value="all">כל התלמידים</option><option value="admin">רק המנהל</option></select></div>
+        <div><label class="lbl" for="reactStyle">תגובה לתשובה</label>
+          <select id="reactStyle"><option value="face">פרצוף החכם + ביטוי מהגמרא</option><option value="phrase">ביטוי מהגמרא בלבד (בלי פרצוף)</option></select></div>
+      </div>
+      <div class="row" style="margin-top:18px;justify-content:center">
+        <button class="btn big" id="startBtn" type="button">התחל תחרות!</button>
+      </div>
+      <div class="status" id="startStatus" role="status" style="text-align:center"></div>
+      <p class="hint" style="text-align:center" id="rulesHint"></p>
+      <p class="hint" style="text-align:center" id="multiHint" hidden>בכמה מחשבים: כל מחשב פותח את האתר ומקליד את קוד הכניסה. אחרי "התחל" יופיע כאן קוד משחק בן 4 ספרות. כל תלמיד מקליד אותו, בוחר את השם שלו ומקליד את הסיסמה האישית שלו, ועונה בקצב שלו. מסך המנהל מציג רק את לוח הניקוד.</p>
+    </div>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section id="game" hidden>
+    <div class="topbar">
+      <div><span class="qcount" id="qcount"></span><div class="source" id="sourceLine" hidden></div><div class="source" id="codeLine" hidden></div></div>
+      <div class="row">
+        <button class="btn ghost" id="fsBtn2" type="button" hidden>מסך מלא</button>
+        <button class="btn ghost" id="skipBtn" type="button">דלג</button>
+        <button class="btn ghost" id="quitBtn" type="button">סיים משחק</button>
+      </div>
+    </div>
+    <div class="timer"><i id="timerBar"></i></div>
+    <div id="hostPanel" class="panel" hidden>
+      <div class="hosthead">
+        <div><div class="ask">קוד המשחק</div><div class="hostcode" id="hostCode"></div></div>
+        <button class="btn big" id="hostStart" type="button">התחל ←</button>
+      </div>
+      <p class="hint" id="hostInfo"></p>
+      <ol class="rest live" id="liveBoard"></ol>
+    </div>
+    <div class="stage" id="stage">
+      <div class="ask" id="ask">מה פירוש</div>
+      <div class="word" id="word"></div>
+      <div class="buzzed" id="buzzed">מי ראשון? לחצו!</div>
+      <div class="opts" id="opts"></div>
+      <div class="reveal" id="reveal"></div>
+      <ol class="rest board" id="roundTable"></ol>
+      <div class="ctrl" style="margin-top:12px"><button class="btn" id="nextBtn" type="button" hidden>השאלה הבאה ←</button></div>
+    </div>
+    <div class="buzzers" id="buzzers"></div>
+  </section>
+
+  <!-- ============ PLAYER (own computer) ============ -->
+  <section id="player" hidden>
+    <div class="panel" id="pJoin" style="max-width:520px;margin:0 auto">
+      <label class="lbl" for="pCode">קוד המשחק (מופיע על מסך המורה)</label>
+      <div class="row"><input type="text" id="pCode" inputmode="numeric" maxlength="4" placeholder="4 ספרות" style="flex:1 1 140px;width:auto;font-size:1.6rem;text-align:center;letter-spacing:.3em">
+        <button class="btn" id="pJoinBtn" type="button">הצטרף</button></div>
+      <div class="status" id="pStatus" role="status"></div>
+    </div>
+    <div class="panel" id="pPick" hidden style="max-width:720px;margin:0 auto">
+      <span class="lbl">מי אתה?</span>
+      <div class="pnames" id="pNames"></div>
+    </div>
+    <div class="panel" id="pPass" hidden style="max-width:520px;margin:0 auto">
+      <span class="lbl">שלום, <span id="pWho"></span></span>
+      <label class="lbl small" for="pPw">הסיסמה שלך</label>
+      <div class="row"><input type="password" id="pPw" autocomplete="off" style="flex:1 1 160px;width:auto"><button class="btn" id="pPwBtn" type="button">כניסה</button></div>
+      <div class="status" id="pPassStatus" role="status"></div>
+      <button class="mini" id="pNotMe" type="button" style="margin-top:8px">זה לא אני – בחירת שם אחר</button>
+    </div>
+    <div id="pPlay" hidden>
+      <div class="topbar"><span class="qcount" id="pMe"></span><span class="qcount" id="pScore"></span></div>
+      <div class="timer" style="margin:10px 0"><i id="pTimer"></i></div>
+      <div class="stage">
+        <div class="ask" id="pAsk"></div>
+        <div class="word" id="pWord"></div>
+        <div class="buzzed" id="pMsg"></div>
+        <div class="opts" id="pOpts"></div>
+        <div class="reveal" id="pReveal"></div>
+        <ol class="rest board" id="pBoard"></ol>
+      </div>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:14px"><button class="btn ghost" id="pLeave" type="button">יציאה</button></div>
+  </section>
+
+  <!-- ============ END ============ -->
+  <section id="end" hidden>
+    <div class="crown" id="winner"></div>
+    <div class="endsub" id="endsub"></div>
+    <div class="podium" id="podium"></div>
+    <ol class="rest" id="rest"></ol>
+    <div class="row" style="justify-content:center">
+      <button class="btn big" id="againBtn" type="button">סיבוב נוסף</button>
+      <button class="btn ghost big" id="backBtn" type="button">חזרה להגדרות</button>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+"use strict";
+const $ = s => document.querySelector(s);
+const MAX_PLAYERS = 10;
+const COLORS = ["#ff5d8f","#35c9ff","#ffb020","#7cf05a","#b98cff","#ff8a3d","#2ee6c5","#ff6b6b","#ffe14d","#8fa3ff"];
+// e.code is layout-independent, so the keys work on a Hebrew keyboard too
+const KEYS = [
+  {code:"KeyA",label:"A / ש"},{code:"KeyL",label:"L / ך"},{code:"KeyZ",label:"Z / ז"},{code:"KeyM",label:"M / צ"},
+  {code:"KeyE",label:"E / ק"},{code:"KeyP",label:"P / פ"},{code:"KeyC",label:"C / ב"},{code:"KeyO",label:"O / ם"},
+  {code:"KeyT",label:"T / א"},{code:"KeyU",label:"U / ו"}];
+// Students' names are never written here: this file is public. The class list is kept in the database, for the teacher only.
+
+const EXAMPLE = [
+  {w:"מאי",t:"מה"},{w:"אמאי",t:"מדוע, למה"},{w:"היכי",t:"איך, כיצד"},{w:"הכא",t:"כאן"},
+  {w:"התם",t:"שם"},{w:"השתא",t:"עכשיו"},{w:"תא שמע",t:"בוא ושמע"},{w:"איבעיא להו",t:"נשאלה להם שאלה"},
+  {w:"מנא הני מילי",t:"מנין הדברים האלה"},{w:"תיובתא",t:"קושיה מכרעת, הפרכה"},{w:"שמע מינה",t:"למד ממנה"},{w:"לישנא",t:"לשון, נוסח"}];
+
+// Words chosen from Bava Metzia 24b (from "איבעיא להו" through "השתא דאתית להכי"), text supplied by the user
+const BM24B_NAME = 'בבא מציעא כד ע"ב';
+const BM24B = [
+  {w:"איבעיא להו",t:"נשאלה להם שאלה"},{w:"להו",t:"להם"},{w:"כי קאמר",t:"כאשר אמר"},{w:"או דלמא",t:"או שמא"},
+  {w:"נמי",t:"גם"},{w:"פליגי",t:"חולקים"},{w:"רבנן",t:"חכמים"},{w:"עליה",t:"עליו"},{w:"דוקא",t:"רק במקרה זה"},
+  {w:"תא שמע",t:"בוא ושמע"},{w:"מאן",t:"מי"},{w:"שמעת ליה",t:"שמעת שהוא סובר"},
+  {w:"דאזיל",t:"שהולך"},{w:"בתר",t:"אחרי"},{w:"רובא",t:"הרוב"},{w:"דאזיל בתר רובא",t:"שהולך אחר הרוב"},
+  {w:"שמעת מינה",t:"למד ממנה"},{w:"מינה",t:"ממנה"},
+  {w:"הכא",t:"כאן"},{w:"במאי",t:"במה"},{w:"עסקינן",t:"אנו עוסקים"},{w:"הכא במאי עסקינן",t:"כאן במה אנו עוסקים"},
+  {w:"אי",t:"אם"},{w:"מאי",t:"מה"},{w:"מאי אריא",t:"מדוע נקט דווקא את זה?"},{w:"אלא לעולם",t:"אלא באמת"},
+  {w:"איכא",t:"יש"},{w:"למימר",t:"לומר"},{w:"מאי איכא למימר",t:"מה יש לומר?"},
+  {w:"דידן",t:"שלנו"},{w:"יתבי",t:"יושבים"},{w:"בהו",t:"בהם"},{w:"דיתבי בהו",t:"שיושבים בהם"},
+  {w:"השתא",t:"עכשיו"},{w:"דאתית",t:"שהגעת"},{w:"להכי",t:"לזה"},{w:"השתא דאתית להכי",t:"עכשיו שהגעת לזה"}];
+
+// Gemara-flavoured reactions
+const PRAISE = [
+  {t:"שמע מינה!",e:"למדנו מכאן – תשובה נכונה"},
+  {t:"שפיר קאמרת!",e:"יפה אמרת"},
+  {t:"אמת ויציב!",e:"נכון וקיים"},
+  {t:"יישר כחך!",e:"שיחזק כוחך"},
+  {t:"גברא רבה!",e:"אדם גדול"},
+  {t:"פשיטא!",e:"פשוט וברור"},
+  {t:"הכי נמי מסתברא!",e:"כך גם מסתבר"},
+  {t:"תא חזי!",e:"בוא וראה איזו תשובה"},
+  {t:"חדא פלפלתא חריפתא!",e:"פלפל אחד חריף – שווה סל של דלעות"}];
+const OOPS = [
+  {t:"קשיא!",e:"יש כאן קושיה"},
+  {t:"תיובתא!",e:"התשובה הופרכה"},
+  {t:"לא היא!",e:"אין הדבר כך"},
+  {t:"מאי קאמרת?",e:"מה אתה אומר?"}];
+const STREAK_TITLES = {2:"חריף!",3:"צורבא מרבנן",4:"עוקר הרים",5:"סיני!"};
+const streakTitle = n => n>=5 ? STREAK_TITLES[5] : STREAK_TITLES[n] || "";
+const RANK_TITLES = ["ריש מתיבתא","ריש כלה","צורבא מרבנן"];
+const ABBR = ['ש"מ','ת"ש','א"ל','מ"ט','קמ"ל','ת"ר','ת"ק','מ"מ','ק"ו','ג"ש','דתניא','אמר רבא'];
+const pick = a => a[Math.floor(Math.random()*a.length)];
+
+/* ---------- state + per-viewer storage ---------- */
+let words = BM24B.map(x=>({...x})), isExample = false, sourceName = BM24B_NAME;
+let teams = [];
+// the fixed class list; "present" marks who plays today
+let roster = [], rosterSaved = null;   // rosterSaved: the class list as the database has it (null until it was loaded)
+const cleanRoster=r=>(Array.isArray(r)?r:[]).filter(x=>x&&typeof x.name==="string"&&x.name.trim()).map(x=>({name:x.name.trim().slice(0,18),present:x.present!==false,ph:typeof x.ph==="string"?x.ph:null}));
+function saveRoster(){
+  if(!isAdmin || rosterSaved===null) return;
+  const now=JSON.stringify(roster); if(now===rosterSaved) return;
+  const before=rosterSaved; rosterSaved=now;
+  window.arena.teacher.set("roster",roster).catch(()=>{ if(rosterSaved===now) rosterSaved=before; setStatus("רשימת התלמידים לא נשמרה. בדקו את החיבור לאינטרנט.","err","#rosterStatus"); });
+}
+function save(){ autosaveActive(); saveRoster(); try{ localStorage.setItem("aramaic-react",$("#reactStyle").value); localStorage.setItem("aramaic-words",JSON.stringify({words,isExample,sourceName})); }catch(e){} }
+
+try{
+  const s = JSON.parse(localStorage.getItem("aramaic-words")||"null");
+  if(s){
+    if(Array.isArray(s.words) && !s.isExample){ words=s.words.filter(x=>x&&typeof x.w==="string").map(x=>({w:x.w,t:typeof x.t==="string"?x.t:""})); isExample=false;
+      sourceName = typeof s.sourceName==="string" ? s.sourceName : ""; }
+  }
+}catch(e){}
+
+/* ---------- sound ---------- */
+let actx=null, muted=false;
+function ac(){ if(!actx){ try{ actx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(actx&&actx.state==="suspended") actx.resume().catch(()=>{}); return actx; }
+function tone(freq,dur=.15,type="sine",vol=.18,delay=0){
+  if(muted) return; const a=ac(); if(!a) return;
+  const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=freq;
+  const t=a.currentTime+delay; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t+dur+.02);
+}
+// a short study-tune ("niggun") in minor: rises like a question, lands like an answer
+const NIGGUN = [[440,.16],[523,.16],[587,.16],[659,.32],[587,.16],[659,.16],[698,.16],[659,.42]];
+const sfx = {
+  buzz(){ tone(220,.25,"square",.13); tone(330,.2,"square",.09,.05); },
+  right(){ let d=0; NIGGUN.forEach(([f,l])=>{ tone(f,l+.05,"triangle",.2,d); tone(f/2,l+.05,"sine",.08,d); d+=l*.85; }); },
+  wrong(){ tone(330,.18,"sawtooth",.12); tone(294,.18,"sawtooth",.12,.18); tone(220,.45,"sawtooth",.12,.36); },
+  teiku(){ [392,370,349,330].forEach((f,i)=>tone(f,.3,"triangle",.14,i*.22)); },
+  tick(){ tone(900,.04,"square",.05); },
+  reveal(){ tone(440,.2,"triangle",.1); tone(349,.3,"triangle",.1,.15); },
+  fanfare(){ [392,523,659,784,659,784,1047].forEach((f,i)=>tone(f,.25,"triangle",.2,i*.13)); },
+  pop(){ tone(700+Math.random()*400,.06,"sine",.07); }
+};
+$("#muteBtn").onclick = () => { muted=!muted; $("#muteBtn").textContent = "צליל: " + (muted?"כבוי":"פועל"); };
+
+/* ---------- canvases ---------- */
+const fx=$("#fx"), fctx=fx.getContext("2d"), bc=$("#burst"), bctx=bc.getContext("2d");
+const LETTERS="אבגדהוזחטיכלמנסעפצקרשת";
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let glyphs=[], parts=[], DPR=1;
+function resize(){
+  DPR=Math.min(2,window.devicePixelRatio||1);
+  for(const c of [fx,bc]){ c.width=Math.round(innerWidth*DPR); c.height=Math.round(innerHeight*DPR); }
+  glyphs=Array.from({length:Math.max(12,Math.min(45,Math.floor(innerWidth/28)))},()=>({
+    x:Math.random()*fx.width,y:Math.random()*fx.height,s:(16+Math.random()*46)*DPR,v:(.15+Math.random()*.5)*DPR,
+    ch:LETTERS[Math.floor(Math.random()*LETTERS.length)],c:pick(COLORS),r:Math.random()*6,vr:(Math.random()-.5)*.01,a:.06+Math.random()*.12}));
+}
+function drawFx(){
+  const g=fctx.createRadialGradient(fx.width*.5,0,0,fx.width*.5,0,fx.height*1.1);
+  g.addColorStop(0,"#2b1a78"); g.addColorStop(1,"#120b2e"); fctx.fillStyle=g; fctx.fillRect(0,0,fx.width,fx.height);
+  for(const p of glyphs){
+    if(!reduce){ p.y-=p.v; p.r+=p.vr; if(p.y<-p.s){ p.y=fx.height+p.s; p.x=Math.random()*fx.width; } }
+    fctx.save(); fctx.globalAlpha=p.a; fctx.translate(p.x,p.y); fctx.rotate(p.r); fctx.fillStyle=p.c;
+    fctx.font=`900 ${p.s}px "Frank Ruhl Libre", serif`; fctx.fillText(p.ch,0,0); fctx.restore();
+  }
+}
+// kinds: confetti (rect/star), book (a Gemara volume), text (abbreviations)
+function burst(x,y,color,n=90,power=1){
+  if(reduce) return;
+  for(let i=0;i<n;i++){ const a=Math.random()*Math.PI*2, sp=(2+Math.random()*9)*power*DPR;
+    parts.push({k:Math.random()<.25?"star":"rect",x:x*DPR,y:y*DPR,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-4*DPR,life:60+Math.random()*50,
+      c:Math.random()<.35?"#ffffff":(Math.random()<.5?color:pick(COLORS)),w:(4+Math.random()*7)*DPR,h:(3+Math.random()*5)*DPR,r:Math.random()*6,vr:(Math.random()-.5)*.4}); }
+}
+function bookRain(n=18){
+  if(reduce) return;
+  for(let i=0;i<n;i++) parts.push({k:"book",x:Math.random()*bc.width,y:-40*DPR-Math.random()*300*DPR,vx:(Math.random()-.5)*2*DPR,vy:(2+Math.random()*3)*DPR,
+    life:220,w:(26+Math.random()*16)*DPR,r:(Math.random()-.5)*.8,vr:(Math.random()-.5)*.06,c:pick(["#7a2e1c","#5b1f12","#1f3b6b","#2d4a2a"]),soft:true});
+}
+function abbrRain(n=14,color){
+  if(reduce) return;
+  for(let i=0;i<n;i++) parts.push({k:"text",txt:pick(ABBR),x:Math.random()*bc.width,y:-30*DPR-Math.random()*250*DPR,vx:(Math.random()-.5)*1.5*DPR,vy:(1.5+Math.random()*2.5)*DPR,
+    life:240,s:(20+Math.random()*18)*DPR,r:(Math.random()-.5)*.5,vr:(Math.random()-.5)*.03,c:Math.random()<.5?color:"#ffc83d",soft:true});
+}
+function star(ctx,r){ ctx.beginPath(); for(let i=0;i<10;i++){ const rr=i%2?r/2.3:r, a=i*Math.PI/5; ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);} ctx.closePath(); ctx.fill(); }
+function book(ctx,w,c){
+  const h=w*1.35;
+  ctx.fillStyle=c; ctx.fillRect(-w/2,-h/2,w,h);                     // cover
+  ctx.fillStyle="#f3e6c4"; ctx.fillRect(w/2-w*.12,-h/2+w*.06,w*.08,h-w*.12); // page edges
+  ctx.strokeStyle="#ffc83d"; ctx.lineWidth=Math.max(1,w*.05);
+  ctx.strokeRect(-w/2+w*.14,-h/2+w*.14,w*.62,h-w*.28);                 // gold frame
+  ctx.beginPath(); ctx.moveTo(-w/2+w*.1,-h/2); ctx.lineTo(-w/2+w*.1,h/2); ctx.stroke(); // spine
+  ctx.fillStyle="#ffc83d"; ctx.font=`900 ${w*.32}px "Frank Ruhl Libre",serif`; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText("ש״ס",-w*.06,0);
+}
+function drawBurst(){
+  bctx.clearRect(0,0,bc.width,bc.height);
+  parts=parts.filter(p=>p.life>0 && p.y<bc.height+200*DPR);
+  for(const p of parts){
+    if(p.soft){ p.vy=Math.min(p.vy+.04*DPR,5*DPR); } else { p.vy+=.22*DPR; p.vx*=.985; }
+    p.x+=p.vx; p.y+=p.vy; p.r+=p.vr; p.life--;
+    bctx.save(); bctx.globalAlpha=Math.min(1,p.life/30); bctx.translate(p.x,p.y); bctx.rotate(p.r);
+    if(p.k==="book") book(bctx,p.w,p.c);
+    else if(p.k==="text"){ bctx.fillStyle=p.c; bctx.font=`900 ${p.s}px "Frank Ruhl Libre",serif`; bctx.textAlign="center"; bctx.fillText(p.txt,0,0); }
+    else { bctx.fillStyle=p.c; if(p.k==="star") star(bctx,p.w); else bctx.fillRect(-p.w/2,-p.h/2,p.w,p.h); }
+    bctx.restore();
+  }
+}
+function loop(){ drawFx(); drawBurst(); requestAnimationFrame(loop); }
+addEventListener("resize",resize); resize(); loop();
+
+function floatText(el,text,color){
+  const r=el.getBoundingClientRect(), f=document.createElement("div");
+  f.className="float"; f.textContent=text; f.style.color=color;
+  f.style.left=(r.left+r.width/2)+"px"; f.style.top=(r.top-10)+"px";
+  document.body.appendChild(f); setTimeout(()=>f.remove(),1300);
+}
+// A Talmud-era sage: tallit over the head, long white beard. mood: "happy" (laughing) or "sad" (sour, with a tear)
+function sageSVG(mood){
+  const happy = mood==="happy";
+  const brows = happy ? '<path d="M66 90 Q79 80 92 88"/><path d="M108 88 Q121 80 134 90"/>'
+                      : '<path d="M64 95 Q78 88 92 81"/><path d="M108 81 Q122 88 136 95"/>';
+  const eyes = happy ? '<g fill="none" stroke="#3a2a1a" stroke-width="4" stroke-linecap="round"><path d="M71 106 Q80 96 89 106"/><path d="M111 106 Q120 96 129 106"/></g>'
+                     : '<g fill="#3a2a1a"><circle cx="80" cy="107" r="4.5"/><circle cx="120" cy="107" r="4.5"/></g><g fill="none" stroke="#3a2a1a" stroke-width="3" stroke-linecap="round"><path d="M70 105 Q79 98 89 99"/><path d="M111 99 Q121 98 130 105"/></g>';
+  const cheeks = happy ? '<ellipse cx="70" cy="124" rx="10" ry="6" fill="#f08f7d" opacity=".55"/><ellipse cx="130" cy="124" rx="10" ry="6" fill="#f08f7d" opacity=".55"/>' : '';
+  const mouth = happy ? '<path d="M82 143 Q100 170 118 143 Z" fill="#7a2630"/><path d="M90 156 Q100 164 110 156 Q100 152 90 156 Z" fill="#e0707a"/>'
+                      : '<path d="M86 158 Q100 145 114 158" fill="none" stroke="#7a2630" stroke-width="4.5" stroke-linecap="round"/>';
+  const tear = happy ? '' : '<path class="tear" d="M88 113 Q84 121 88 124 Q92 121 88 113 Z" fill="#7cc8ff"/>';
+  return `<svg class="sage ${happy?"happy":"sad"}" viewBox="0 0 200 224" aria-hidden="true">
+    <path d="M28 122 C24 60 56 20 100 20 C144 20 176 60 172 122 L180 206 L148 206 L150 112 C150 76 128 56 100 56 C72 56 50 76 50 112 L52 206 L20 206 Z" fill="#f6f1e4" stroke="#d8cdb4" stroke-width="2"/>
+    <g fill="none" stroke="#24366e" stroke-width="5"><path d="M44 74 Q100 30 156 74"/><path d="M40 86 Q100 42 160 86"/><path d="M24 182 L50 182"/><path d="M150 182 L176 182"/><path d="M23 192 L51 192"/><path d="M149 192 L177 192"/></g>
+    <ellipse cx="100" cy="112" rx="48" ry="55" fill="#efc29a"/>
+    ${cheeks}
+    <g fill="none" stroke="#f4f4f4" stroke-width="7" stroke-linecap="round">${brows}</g>
+    ${eyes}${tear}
+    <path d="M100 104 Q93 124 99 129 Q106 130 109 125" fill="none" stroke="#c48d6a" stroke-width="3" stroke-linecap="round"/>
+    <path d="M53 116 C50 172 70 212 100 220 C130 212 150 172 147 116 C140 140 124 151 100 151 C76 151 60 140 53 116 Z" fill="#f3f3f3" stroke="#d5d5d5" stroke-width="2"/>
+    <g fill="none" stroke="#d9d9d9" stroke-width="2" stroke-linecap="round"><path d="M72 170 q6 8 0 16"/><path d="M100 178 q6 8 0 18"/><path d="M128 170 q-6 8 0 16"/><path d="M86 192 q5 7 0 14"/><path d="M114 192 q-5 7 0 14"/></g>
+    ${mouth}
+    <path d="M74 138 Q87 127 100 134 Q113 127 126 138 Q113 143 100 139 Q87 143 74 138 Z" fill="#fbfbfb" stroke="#d5d5d5" stroke-width="1.5"/>
+  </svg>`;
+}
+function stamp(title,exp,who,color,mood){
+  document.querySelectorAll(".stamp").forEach(s=>s.remove());
+  const s=document.createElement("div"); s.className="stamp";
+  const c=document.createElement("div"); c.className="card"; c.style.color=color;
+  if(mood && $("#reactStyle").value==="face") c.insertAdjacentHTML("beforeend",sageSVG(mood));   // static markup, no user data
+  const t=document.createElement("div"); t.className="ttl"; t.textContent=title;
+  const e=document.createElement("div"); e.className="exp"; e.textContent=exp;
+  c.append(t,e);
+  if(who){ const w=document.createElement("div"); w.className="who"; w.textContent=who; c.appendChild(w); }
+  s.appendChild(c); document.body.appendChild(s); setTimeout(()=>s.remove(),2200);
+}
+function banner(text){
+  document.querySelectorAll(".banner").forEach(b=>b.remove());
+  const b=document.createElement("div"); b.className="banner"; b.textContent=text;
+  document.body.appendChild(b); setTimeout(()=>b.remove(),2300);
+}
+
+/* ---------- word list UI ---------- */
+function renderWords(){
+  const box=$("#words"); box.textContent="";
+  $("#wc").textContent = `(${words.length})`;
+  $("#qAllOpt").textContent = `כל המילים ברשימה (${words.filter(x=>x.w&&x.t&&x.t.trim()).length})`;
+  $("#exTag").textContent = isExample ? "רשימת דוגמה" : sourceName ? "מתוך: "+sourceName : "";
+  $("#exTag").hidden = !isExample && !sourceName;
+  if(!words.length){ const d=document.createElement("div"); d.className="empty-list"; d.textContent="הרשימה ריקה. כתבו מילים בתיבה ולחצו \"מצא תרגומים והוסף\"."; box.appendChild(d); return; }
+  words.forEach((it,i)=>{
+    const row=document.createElement("div"); row.className="wordrow";
+    const w=document.createElement("div"); w.className="w"; w.textContent=it.w;
+    const inp=document.createElement("input"); inp.type="text"; inp.id="tr-"+i; inp.value=it.t||""; inp.placeholder="חסר תרגום";
+    inp.classList.toggle("empty",!inp.value.trim());
+    inp.setAttribute("aria-label","תרגום של "+it.w);
+    inp.oninput=()=>{ it.t=inp.value; inp.classList.toggle("empty",!inp.value.trim()); if(isExample){ isExample=false; $("#exTag").hidden=true; } save(); };
+    const del=document.createElement("button"); del.type="button"; del.textContent="✕"; del.title="הסר"; del.setAttribute("aria-label","הסר את "+it.w);
+    del.onclick=()=>{ words.splice(i,1); save(); renderWords(); };
+    row.append(w,inp,del); box.appendChild(row);
+  });
+}
+function startMsg(msg,kind=""){ setStatus(msg,kind,"#startStatus"); if(!$("#home").hidden) setStatus(msg?(kind==="err"?msg+" (אפשר לשנות בהגדרות: \"פתח לעריכה\")":msg):"",kind,"#libStatus"); }
+function setStatus(msg,kind="",el="#status"){ const s=$(el); s.textContent=msg; s.className="status "+kind; }
+
+$("#clearBtn").onclick=()=>{ words=[]; isExample=false; if(!libActive) sourceName=""; save(); renderWords(); setStatus("הרשימה נוקתה. הוסיפו מילים חדשות."); };
+$("#bmBtn").onclick=()=>{ setActive(null); words=BM24B.map(x=>({...x})); isExample=false; sourceName=BM24B_NAME; save(); renderWords(); setStatus("נטענו המילים מבבא מציעא כד ע\"ב.","ok"); };
+$("#exampleBtn").onclick=()=>{ setActive(null); words=EXAMPLE.map(x=>({...x})); isExample=false; sourceName=""; save(); renderWords(); setStatus("נטענה רשימת מילים כלליות.","ok"); };
+
+let samplePromise=null;
+function getSample(){
+  if(!samplePromise) samplePromise = (window.claude && typeof window.claude.use==="function") ? window.claude.use("sample").catch(()=>null) : Promise.resolve(null);
+  return samplePromise;
+}
+
+$("#translateBtn").onclick = async () => {
+  const lines=$("#wordInput").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(!lines.length){ setStatus("כתבו לפחות מילה אחת בתיבה.","err"); return; }
+  if(isExample){ words=[]; isExample=false; }
+  sourceName="";
+  const manual=[], need=[];
+  for(const l of lines){
+    const eq=l.indexOf("=");
+    if(eq>0 && l.slice(eq+1).trim()) manual.push({w:l.slice(0,eq).trim(),t:l.slice(eq+1).trim()});
+    else l.replace(/=/g,"").split(/[,،]/).map(s=>s.trim()).filter(Boolean).forEach(x=>need.push(x));
+  }
+  const byWord=new Map(words.map(x=>[x.w,x]));
+  manual.forEach(x=>{ if(byWord.has(x.w)) byWord.get(x.w).t=x.t; else { words.push(x); byWord.set(x.w,x);} });
+  const toAsk=[...new Set(need)].filter(w=>!byWord.has(w));
+  save(); renderWords();
+  if(!toAsk.length){ setStatus(manual.length?`עודכנו ${manual.length} מילים.`:"המילים האלה כבר ברשימה.","ok"); $("#wordInput").value=""; return; }
+
+  const btn=$("#translateBtn"); btn.disabled=true; setStatus(`מחפש תרגום ל-${toAsk.length} מילים...`);
+  const sample=await getSample();
+  if(!sample){
+    toAsk.forEach(w=>words.push({w,t:""})); save(); renderWords(); btn.disabled=false; $("#wordInput").value="";
+    setStatus(`נוספו ${toAsk.length} מילים בלי תרגום. מלאו את התרגומים ברשימה (מסומנים באדום).`,"err"); return;
+  }
+  try{
+    const prompt =
+`אתה מומחה לארמית של התלמוד הבבלי. לכל מילה או ביטוי ברשימה, תן תרגום עברי קצר וברור (עד 6 מילים), בסגנון המילון הארמי של "פורטל הדף היומי" (daf-yomi.com): פירוש המשמעות בהקשר הגמרא, בלי ניקוד ובלי הסברים ארוכים.
+החזר JSON בלבד: מערך של אובייקטים {"w": המילה בדיוק כפי שנכתבה, "t": התרגום}. שמור על הסדר.
+המילים:
+${toAsk.map((w,i)=>`${i+1}. ${w}`).join("\n")}`;
+    const res = await sample.json(prompt,{modelTier:"default"});
+    const arr = Array.isArray(res) ? res : (res && typeof res==="object" ? (Object.values(res).find(Array.isArray)||[]) : []);
+    let missing=0;
+    toAsk.forEach((w,i)=>{
+      const hit = arr.find(x=>x&&x.w===w) || arr[i];
+      const t = hit&&typeof hit.t==="string" ? hit.t.trim() : "";
+      if(!t) missing++;
+      words.push({w,t});
+    });
+    sfx.pop(); save(); renderWords(); $("#wordInput").value="";
+    const r=btn.getBoundingClientRect(); burst(r.left+r.width/2,r.top,"#35c9ff",50,.7);
+    setStatus(missing ? `נוספו ${toAsk.length} מילים, ל-${missing} מהן חסר תרגום (מסומן באדום).` : `נוספו ${toAsk.length} מילים. עברו על התרגומים ותקנו לפי הצורך.`, missing?"err":"ok");
+  }catch(e){
+    toAsk.forEach(w=>words.push({w,t:""})); save(); renderWords(); $("#wordInput").value="";
+    const msg = e&&e.code==="not_granted" ? "התרגום האוטומטי לא אושר. מלאו את התרגומים ידנית."
+              : e&&e.code==="rate_limited" ? "יותר מדי בקשות כרגע. נסו שוב בעוד דקה, או מלאו ידנית."
+              : "לא הצלחתי להביא תרגומים. המילים נוספו, מלאו את התרגום ידנית.";
+    setStatus(msg,"err");
+  }finally{ btn.disabled=false; }
+};
+
+$("#passageBtn").onclick = async () => {
+  const ref=$("#passageRef").value.trim(), text=$("#passageText").value.trim(), n=+$("#passageCount").value||12;
+  const ps=(m,k)=>setStatus(m,k,"#passageStatus");
+  if(!ref && !text){ ps("כתבו איזה קטע, או הדביקו את הטקסט שלו.","err"); return; }
+  const btn=$("#passageBtn"); btn.disabled=true; ps("קורא את הקטע ומוציא מילים...");
+  const sample=await getSample();
+  if(!sample){ btn.disabled=false; ps("הוצאת מילים אוטומטית לא זמינה כאן. אפשר להקליד מילים ידנית בתיבה למעלה.","err"); return; }
+  const prompt =
+`אתה מלמד גמרא לילדים. ${text?"לפניך טקסט של קטע גמרא":"הקטע המבוקש"}${ref?": "+ref:""}.
+${n>=60?"בחר את כל המילים והביטויים":"בחר עד "+n+" מילים או ביטויים קצרים"} בארמית ${text?"שמופיעים בטקסט המודבק בדיוק":"שמופיעים בקטע הזה"} – רק ארמית, לא לשון המשנה או הברייתא בעברית.
+העדף מילים שימושיות וחוזרות בגמרא (כמו מאי לאו, הכא במאי עסקינן, אי הכי) ומילים מרכזיות להבנת הקטע. כתוב כל מילה כפי שהיא כתובה בקטע, בלי ניקוד.
+לכל אחת תן תרגום עברי קצר (עד 6 מילים) בסגנון המילון הארמי של פורטל הדף היומי, לפי ההקשר בקטע.
+${text?"":"אם אינך בטוח בנוסח המדויק של הקטע, החזר {\"unknown\": true} ואל תמציא.\n"}החזר JSON בלבד: {"words":[{"w":"...","t":"..."}]}
+${text?"הטקסט:\n"+text.slice(0,6000):""}`;
+  try{
+    const res = await sample.json(prompt,{modelTier:"complex"});
+    if(res && res.unknown){ ps("Claude לא בטוח בנוסח של הקטע הזה מהזיכרון. הדביקו את טקסט הגמרא בתיבה ונסו שוב.","err"); return; }
+    const arr = Array.isArray(res) ? res : (res && typeof res==="object" ? (Object.values(res).find(Array.isArray)||[]) : []);
+    const got=arr.filter(x=>x&&typeof x.w==="string"&&x.w.trim()).map(x=>({w:x.w.trim(),t:typeof x.t==="string"?x.t.trim():""}));
+    if(!got.length){ ps("לא נמצאו מילים. נסו להדביק את טקסט הקטע.","err"); return; }
+    const replacing = $("#passageReplace").checked || isExample || !words.length;
+    if(replacing) words=[];
+    isExample=false;
+    const have=new Set(words.map(x=>x.w)); let added=0;
+    got.forEach(x=>{ if(!have.has(x.w)){ words.push(x); have.add(x.w); added++; } });
+    const newName = ref || "קטע גמרא";
+    sourceName = replacing || !sourceName || sourceName===newName ? newName : sourceName+" + "+newName;
+    if(libActive){ const ag=lib.find(x=>x.id===libActive); if(ag && !ref) sourceName=ag.name; }
+    save(); renderWords(); sfx.pop();
+    const r=btn.getBoundingClientRect(); burst(r.left+r.width/2,r.top,"#ffc83d",60,.8);
+    ps(`נוספו ${added} מילים מתוך ${newName}.${text?"":" כדאי לבדוק אותן מול הגמרא."}`,"ok");
+  }catch(e){
+    ps(e&&e.code==="not_granted" ? "הוצאת המילים לא אושרה. אפשר להקליד מילים ידנית." : e&&e.code==="rate_limited" ? "יותר מדי בקשות כרגע. נסו שוב בעוד דקה." : "לא הצלחתי להוציא מילים. נסו שוב, או הדביקו את טקסט הקטע.","err");
+  }finally{ btn.disabled=false; }
+};
+
+/* ---------- library of saved games ----------
+   Kept in the site's database and open to the teacher only. Every change is saved at once and shows
+   on every other computer where the teacher is signed in. */
+const LIB_KEY="aramaic-library";
+let lib=[], libStore=null, libActive=null, autoT=null;
+try{ libActive=localStorage.getItem("aramaic-active")||null; }catch(e){}
+function setActive(id){ libActive=id; try{ id ? localStorage.setItem("aramaic-active",id) : localStorage.removeItem("aramaic-active"); }catch(e){} showActive(); }
+function showActive(){
+  const g=libActive && lib.find(x=>x.id===libActive), el=$("#setupTitle");
+  if(!el) return;
+  el.textContent = g ? g.name : (sourceName || "רשימה חדשה");
+  const sm=document.createElement("small");
+  sm.textContent = g ? "כל שינוי נשמר במשחק הזה אוטומטית" : "הרשימה הזו לא שמורה בספרייה";
+  el.appendChild(sm);
+  $("#saveRow").hidden=!!g;
+  if(!g && !$("#saveName").value) $("#saveName").value=sourceName||"";
+}
+// every change to the word list, settings or source is kept in the game being edited
+function autosaveActive(){
+  if(!isAdmin || !libStore || !libActive) return;
+  clearTimeout(autoT);
+  autoT=setTimeout(async()=>{
+    const g=libStore && lib.find(x=>x.id===libActive); if(!g) return;
+    Object.assign(g,cleanGame({...g,words,source:sourceName||g.name,settings:currentSettings(),savedAt:Date.now()}));
+    try{ await libDb(st=>st.doc(g.id).set(g)); }catch(e){ setStatus("השינוי האחרון לא נשמר. בדקו את החיבור לאינטרנט.","err","#saveStatus"); }
+    renderLib();
+  },700);
+}
+function libLocalRead(){ try{ const a=JSON.parse(localStorage.getItem(LIB_KEY)||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function libLocalWrite(){ try{ localStorage.setItem(LIB_KEY,JSON.stringify(lib)); return true; }catch(e){ return false; } }
+const cleanGame=g=>({id:String(g.id||""),name:String(g.name||"משחק").slice(0,60),source:typeof g.source==="string"?g.source:"",
+  words:Array.isArray(g.words)?g.words.filter(x=>x&&typeof x.w==="string").map(x=>({w:String(x.w),t:typeof x.t==="string"?x.t:""})):[],
+  settings:g.settings&&typeof g.settings==="object"?g.settings:{}, savedAt:+g.savedAt||0});
+function renderLib(){
+  showActive(); renderPresets();
+  const box=$("#libList"); box.textContent="";
+  $("#libWhere").textContent = libStore ? "המשחקים נשמרים באתר ומתעדכנים מיד בכל מחשב שבו נכנסים כמנהל." : "טוען את המשחקים השמורים...";
+  if(!libStore) return;
+  if(!lib.length){ const d=document.createElement("div"); d.className="empty-list"; d.textContent="עוד אין משחקים שמורים. תנו שם למשחק ולחצו \"שמור את המשחק הנוכחי\"."; box.appendChild(d); return; }
+  [...lib].sort((a,b)=>b.savedAt-a.savedAt).forEach(g=>{
+    const c=document.createElement("div"); c.className="libcard"+(g.id===libActive?" active":"");
+    const nm=document.createElement("div"); nm.className="nm"; nm.textContent=g.name;
+    const meta=document.createElement("div"); meta.className="meta";
+    meta.textContent=`${g.words.length} מילים${g.source&&g.source!==g.name?" · "+g.source:""} · ${g.savedAt?new Date(g.savedAt).toLocaleDateString("he-IL"):""}`;
+    const acts=document.createElement("div"); acts.className="acts";
+    const mk=(txt,cls,fn)=>{ const b=document.createElement("button"); b.type="button"; b.className="mini "+cls; b.textContent=txt; b.onclick=fn; acts.appendChild(b); return b; };
+    mk("שחק עכשיו","go",()=>{ loadGame(g); startClick(); });
+    mk("פתח לעריכה","",()=>{ loadGame(g); setStatus("","","#saveStatus"); show("setup"); });
+    const del=mk("מחק","del",()=>{
+      if(!del.classList.contains("sure")){ del.classList.add("sure"); del.textContent="בטוח? לחצו שוב"; setTimeout(()=>{ del.classList.remove("sure"); del.textContent="מחק"; },3000); return; }
+      deleteGame(g);
+    });
+    c.append(nm,meta,acts); box.appendChild(c);
+  });
+}
+function currentSettings(){ return {board:$("#boardVis").value,device:$("#deviceMode").value,play:$("#playMode").value,react:$("#reactStyle").value,qMode:$("#qMode").value,qReps:$("#qReps").value,qNum:$("#qNum").value,qTime:$("#qTime").value,mode:$("#mode").value}; }
+function loadGame(g){
+  words=g.words.map(x=>({...x})); isExample=false; sourceName=g.source||g.name; setActive(g.id);
+  const st=g.settings||{};
+  if(["all","rep","num"].includes(st.qMode)) $("#qMode").value=st.qMode;
+  if(st.qReps) $("#qReps").value=String(st.qReps);
+  if(st.qNum) $("#qNum").value=st.qNum;
+  if(st.qTime) $("#qTime").value=st.qTime;
+  if(["a2h","h2a","mix"].includes(st.mode)) $("#mode").value=st.mode;
+  if(st.react==="face"||st.react==="phrase") $("#reactStyle").value=st.react;
+  if(st.play==="all"||st.play==="first"){ $("#playMode").value=st.play; showRules(); }
+  if(st.device==="one"||st.device==="multi"){ $("#deviceMode").value=st.device; showMulti(); }
+  if(st.board==="all"||st.board==="admin") $("#boardVis").value=st.board;
+  $("#qMode").onchange(); $("#saveName").value="";
+  save(); renderWords(); renderLib();
+}
+const DB_DENIED=["not_granted","revoked","capability_disabled","capability_removed"];
+async function libDb(op){
+  if(!libStore) return false;
+  try{ await op(libStore); return true; }
+  catch(e){ if(e && DB_DENIED.includes(e.code)){ libStore=null; libLocalWrite(); renderLib(); return false; } throw e; }
+}
+async function saveGame(){
+  const ls=(m,k)=>setStatus(m,k,"#saveStatus");
+  const name=$("#saveName").value.trim() || sourceName || "משחק "+new Date().toLocaleDateString("he-IL");
+  if(!words.some(x=>x.w&&x.t&&x.t.trim())){ ls("אין מילים עם תרגום לשמור.","err"); return; }
+  const same=lib.find(g=>g.name===name);
+  const g=cleanGame({id:same?same.id:"g"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,source:sourceName,words,settings:currentSettings(),savedAt:Date.now()});
+  const btn=$("#libSave"); btn.disabled=true;
+  try{
+    await libDb(st=>st.doc(g.id).set(g));
+    lib=lib.filter(x=>x.id!==g.id).concat(g); setActive(g.id);
+    if(!libStore && !libLocalWrite()){ ls("הדפדפן לא מאפשר לשמור כאן (אולי חלון פרטי).","err"); return; }
+    $("#saveName").value=""; renderLib(); sfx.pop();
+    const r=btn.getBoundingClientRect(); burst(r.left+r.width/2,r.top,"#ffc83d",40,.6);
+    ls(same?`עודכן בספרייה: ${name}`:`נשמר בספרייה: ${name}`,"ok");
+  }catch(e){ ls(e&&e.code==="quota_exceeded"?"הספרייה מלאה. מחקו משחק ישן ונסו שוב.":"השמירה לא הצליחה. נסו שוב בעוד רגע.","err"); }
+  finally{ btn.disabled=false; }
+}
+async function deleteGame(g){
+  try{
+    await libDb(st=>st.doc(g.id).delete());
+    lib=lib.filter(x=>x.id!==g.id); if(!libStore) libLocalWrite();
+    if(libActive===g.id) setActive(null);
+    renderLib(); setStatus(`נמחק: ${g.name}`,"","#libStatus");
+  }catch(e){ setStatus("המחיקה לא הצליחה. נסו שוב.","err","#libStatus"); }
+}
+$("#libSave").onclick=saveGame;
+$("#libName").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#libNew").click(); } });
+$("#toHome").onclick=()=>{ renderLib(); show("home"); };
+// ready lists on the home screen (they are not saved games; "save" in the settings keeps one in the library)
+function renderPresets(){
+  const box=$("#presetList"); if(!box) return; box.textContent="";
+  const same=(a,b)=>a.length===b.length && a.every((x,i)=>x.w===b[i].w && x.t===b[i].t);
+  const list=[{name:BM24B_NAME,words:BM24B,src:BM24B_NAME},{name:"מילים כלליות",words:EXAMPLE,src:""}];
+  // an unsaved list from last time is offered, not opened
+  if(!libActive && words.length && !same(words,BM24B) && !same(words,EXAMPLE))
+    list.unshift({name:"הרשימה האחרונה"+(sourceName?" – "+sourceName:""),words:words.map(x=>({...x})),src:sourceName,last:true});
+  list.forEach(pr=>{
+    const c=document.createElement("div"); c.className="libcard preset";
+    const nm=document.createElement("div"); nm.className="nm"; nm.textContent=pr.name;
+    const meta=document.createElement("div"); meta.className="meta"; meta.textContent=`${pr.words.length} מילים · ${pr.last?"לא שמורה בספרייה":"רשימה מוכנה"}`;
+    const acts=document.createElement("div"); acts.className="acts";
+    const open=()=>{ setActive(null); words=pr.words.map(x=>({...x})); isExample=false; sourceName=pr.src; $("#saveName").value=pr.last?(pr.src||""):pr.name; save(); renderWords(); showActive(); };
+    const b1=document.createElement("button"); b1.type="button"; b1.className="mini go"; b1.textContent="שחק עכשיו"; b1.onclick=()=>{ open(); startClick(); };
+    const b2=document.createElement("button"); b2.type="button"; b2.className="mini"; b2.textContent="פתח"; b2.onclick=()=>{ open(); setStatus("","","#saveStatus"); show("setup"); };
+    acts.append(b1,b2); c.append(nm,meta,acts); box.appendChild(c);
+  });
+}
+renderPresets();
+$("#libNew").onclick=async()=>{
+  const ls=(m,k)=>setStatus(m,k,"#libStatus");
+  if(!libStore){ ls("הספרייה עוד נטענת. נסו שוב בעוד רגע.","err"); return; }
+  let name=$("#libName").value.trim().slice(0,60);
+  if(!name){ let k=lib.length+1; while(lib.some(g=>g.name==="משחק חדש "+k)) k++; name="משחק חדש "+k; }
+  if(lib.some(g=>g.name===name)){ ls(`כבר יש משחק בשם "${name}". בחרו שם אחר.`,"err"); $("#libName").focus(); return; }
+  const g=cleanGame({id:"g"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,source:name,words:[],settings:currentSettings(),savedAt:Date.now()});
+  try{ await libDb(st=>st.doc(g.id).set(g)); }catch(e){ ls("יצירת המשחק לא הצליחה. נסו שוב.","err"); return; }
+  lib=lib.filter(x=>x.id!==g.id).concat(g);
+  words=[]; isExample=false; sourceName=name; setActive(g.id);
+  $("#libName").value=""; $("#wordInput").value=""; $("#passageText").value=""; $("#passageRef").value=""; ls("","");
+  save(); renderWords(); renderLib(); sfx.pop();
+  show("setup");
+  setStatus(`נוצר משחק חדש: ${name}. הוסיפו מילים בתיבה "מילים בארמית" או מקטע גמרא – הן יישמרו במשחק הזה.`,"ok","#saveStatus");
+  setTimeout(()=>$("#wordInput").focus(),200);
+};
+// the game that was saved in the Claude version; copied once into an empty site
+const FIRST_GAMES=[{id:"gmx62bi1if9xg",name:BM24B_NAME+" איבעיא להו",source:BM24B_NAME,savedAt:1796542254015,
+  words:BM24B.map(x=>x.w==="או דלמא"?{w:x.w,t:"או שמא או אולי"}:{...x}),
+  settings:{board:"all",device:"multi",mode:"a2h",play:"all",qMode:"all",qNum:"10",qReps:"2",qTime:"15",react:"face"}}];
+let unwatch=[];
+function closeLib(){ unwatch.forEach(f=>f()); unwatch=[]; clearTimeout(autoT); libStore=null; lib=[]; roster=[]; rosterSaved=null; }
+async function openLib(){
+  const A=window.arena; closeLib(); renderLib();
+  try{
+    if(!(await A.teacher.get("copied"))){
+      const have=new Set((await A.library.list()).map(g=>g.id));
+      for(const g of FIRST_GAMES) if(!have.has(g.id)) await A.library.doc(g.id).set(g);
+      await A.teacher.set("copied",true);
+    }
+    const games=await A.library.list(), names=await A.teacher.get("roster");
+    if(!isAdmin) return;
+    lib=games.map(cleanGame); roster=cleanRoster(names); rosterSaved=JSON.stringify(roster); libStore=A.library;
+    // the database copy wins over what this browser remembers
+    const g=lib.find(x=>x.id===libActive);
+    if(g){ words=g.words.map(x=>({...x})); sourceName=g.source||g.name; isExample=false; } else if(libActive) setActive(null);
+    renderWords(); renderTeamCfg(); renderLib();
+    const lost=()=>setStatus("החיבור לספרייה נותק. צאו ממצב מנהל והיכנסו שוב.","err","#libStatus");
+    unwatch=[A.library.watch(onLibChange,lost),A.teacher.watch("roster",onRosterChange,lost)];
+  }catch(e){ setStatus("הספרייה לא נטענה. בדקו את החיבור לאינטרנט ורעננו את הדף.","err","#libStatus"); }
+}
+const typingIn=sel=>{ const a=document.activeElement; return !!a && a.matches("input[type=text],textarea") && !!a.closest(sel); };
+function onLibChange(all){
+  if(!libStore) return;
+  const mine=lib.find(x=>x.id===libActive), mineAt=mine?mine.savedAt:0;
+  lib=all.map(cleanGame);
+  const now=lib.find(x=>x.id===libActive);
+  if(libActive && mine && !now) setActive(null);
+  // the game open here was changed on another computer
+  if(now && mine && now.savedAt>mineAt && !typingIn("#words")){ words=now.words.map(x=>({...x})); sourceName=now.source||now.name; renderWords(); }
+  renderLib();
+}
+function onRosterChange(v){
+  if(!libStore) return;
+  const r=cleanRoster(v), s=JSON.stringify(r);
+  if(s===rosterSaved || typingIn("#teamCfg") || state!=="idle") return;
+  roster=r; rosterSaved=s; renderTeamCfg();
+}
+
+/* ---------- teacher sign-in ----------
+   The password is checked by the database rules, not by this page. */
+let isAdmin=false;
+async function hashPass(pw){
+  const txt="aramaic-arena:"+pw;
+  try{ const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(txt)); return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join(""); }
+  catch(e){ let h=5381; for(const ch of txt) h=((h*33)^ch.codePointAt(0))>>>0; return "x"+h.toString(16); }
+}
+const NO_NET="אין חיבור לשרת. בדקו את האינטרנט. אם הרשת מסוננת, ייתכן שצריך לבקש לפתוח את firebasedatabase.app ואת googleapis.com.";
+function setAdmin(on){
+  isAdmin=on;
+  try{ on ? sessionStorage.setItem("aramaic-admin-on","1") : sessionStorage.removeItem("aramaic-admin-on"); }catch(e){}
+  $("#adminBadge").hidden=!on; $("#adminOut").hidden=!on; $("#joinAsPlayer").hidden=true;
+  $("#adminPass").value="";
+  show(on?"home":"gate");
+  if(on) return openLib();
+  closeLib(); words=[]; sourceName=""; isExample=false; libActive=null;
+  try{ localStorage.removeItem("aramaic-words"); localStorage.removeItem("aramaic-active"); }catch(e){}   // no answers stay on a shared computer
+  renderWords(); renderTeamCfg();
+}
+const gs=(m,k)=>setStatus(m,k,"#gateStatus"), cs=(m,k)=>setStatus(m,k,"#codeStatus");
+const CODE_KEY="aramaic-site-code";
+async function prepareGate(){
+  let saved=""; try{ saved=localStorage.getItem(CODE_KEY)||""; }catch(e){}
+  $("#gCode").hidden=!!saved;
+  let keep=false; try{ keep=sessionStorage.getItem("aramaic-admin-on")==="1"; }catch(e){}
+  if(keep){ if(await window.arena.stillAdmin()) await setAdmin(true); else { try{ sessionStorage.removeItem("aramaic-admin-on"); }catch(e){} } }
+}
+$("#adminLogin").onclick=async()=>{
+  const pw=$("#adminPass").value, b=$("#adminLogin"); if(!pw){ gs("הקלידו סיסמה.","err"); return; }
+  b.disabled=true; gs("בודק...");
+  try{ if(await window.arena.adminLogin(pw)){ gs("",""); setAdmin(true); } else { gs("הסיסמה לא נכונה.","err"); $("#adminPass").select(); } }
+  catch(e){ gs(NO_NET,"err"); }
+  finally{ b.disabled=false; }
+};
+$("#adminPass").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#adminLogin").click(); } });
+$("#adminOut").onclick=async()=>{
+  if(state!=="idle"){ stopTimers(); clearTimeout(activeTimer); state="idle"; }
+  if(gameRoom) await closeHostRoom();
+  setAdmin(false); await window.arena.adminLogout(); prepareGate();
+};
+$("#hostStart").onclick=()=>hostRun();
+$("#siteCode").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#gateJoin").click(); } });
+$("#gateJoin").onclick=async()=>{
+  let saved=""; try{ saved=localStorage.getItem(CODE_KEY)||""; }catch(e){}
+  const code=$("#gCode").hidden ? saved : $("#siteCode").value.trim(), b=$("#gateJoin");
+  if(!code){ cs("הקלידו את קוד הכניסה לאתר.","err"); $("#siteCode").focus(); return; }
+  b.disabled=true; cs("בודק...");
+  try{
+    if(await window.arena.enter(code)){ try{ localStorage.setItem(CODE_KEY,code); }catch(e){} $("#gCode").hidden=true; $("#siteCode").value=""; cs("",""); $("#joinAsPlayer").onclick(); }
+    else { const changed=$("#gCode").hidden; try{ localStorage.removeItem(CODE_KEY); }catch(e){} $("#gCode").hidden=false; cs(changed?"קוד הכניסה הוחלף. הקלידו את הקוד החדש.":"הקוד לא נכון.","err"); $("#siteCode").focus(); }
+  }catch(e){ cs(NO_NET,"err"); }
+  finally{ b.disabled=false; }
+};
+
+/* ---------- instruction box: written or spoken, understood by Claude ---------- */
+let dict=null, assistInfo=null;
+if(window.claude && typeof window.claude.use==="function"){
+  window.claude.use("dictation").then(d=>{
+    if(!d) return; dict=d; $("#micBtn").hidden=false;
+    let base="";
+    d.onPartial(({text})=>{ $("#assistInput").value=(base+" "+text).trim(); });
+    d.onFinal(({text})=>{ base=(base+" "+text).trim(); $("#assistInput").value=base; });
+    d.onState(({state})=>{ const on=state==="listening"; $("#micBtn").classList.toggle("on",on); $("#micBtn").textContent=on?"⏹ עצרו":"🎤 דברו"; if(on) base=$("#assistInput").value.trim(); });
+  }).catch(()=>{});
+}
+$("#micBtn").onclick=()=>{
+  if(!dict) return;
+  if($("#micBtn").classList.contains("on")){ dict.stop().catch(()=>{}); return; }
+  dict.start().catch(e=>{ if(e&&e.code==="not_granted"){ $("#micBtn").hidden=true; setStatus("ההקלטה לא אושרה. אפשר לכתוב את ההוראה.","err","#assistStatus"); } });
+};
+$("#assistInput").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#assistBtn").click(); } });
+$("#assistBtn").onclick=async()=>{
+  const as=(m,k)=>setStatus(m,k,"#assistStatus");
+  const ins=$("#assistInput").value.trim();
+  if(!ins){ as("כתבו או אמרו איזה קטע, למשל: בבא מציעא כד ע\"ב מ\"תא שמע המוצא מעות\" עד \"תא שמע\".","err"); return; }
+  const sample=await getSample();
+  if(!sample){ as("ההבנה האוטומטית לא זמינה כאן. מלאו את פרטי הקטע ידנית למטה.","err"); return; }
+  const btn=$("#assistBtn"); btn.disabled=true; as("Claude קורא את ההוראה...");
+  try{
+    const r=await sample.json(
+`המשתמש, מורה לגמרא, נתן הוראה בעברית לבחירת קטע גמרא למשחק אוצר מילים בארמית. פענח אותה.
+החזר JSON בלבד:
+{"ref": "שם המסכת, דף ועמוד בעברית, למשל: בבא מציעא כד ע\"ב",
+ "from": "המילים שבהן הקטע מתחיל, או ריק",
+ "to": "המילים שבהן הקטע נגמר, או ריק",
+ "count": מספר המילים המבוקש, או 60 אם ביקש את כל המילים, או 12 אם לא אמר,
+ "sefaria": "כתובת הדף באתר ספריא בתלמוד הבבלי, בצורה https://www.sefaria.org/Bava_Metzia.24b?lang=he",
+ "ok": true אם ההוראה מציינת קטע גמרא ברור, אחרת false}
+ההוראה: ${ins.slice(0,500)}`,{modelTier:"default"});
+    if(!r || typeof r!=="object" || !r.ok || typeof r.ref!=="string" || !r.ref.trim()){ as("לא הבנתי איזה קטע. ציינו מסכת, דף ועמוד, ואם אפשר גם מאיפה עד איפה.","err"); return; }
+    const from=typeof r.from==="string"?r.from.trim():"", to=typeof r.to==="string"?r.to.trim():"";
+    const ref=r.ref.trim()+(from?`, מ"${from}"`:"")+(to?` עד "${to}"`:"");
+    $("#passageRef").value=ref.slice(0,140);
+    const want=+r.count||12, opts=[8,12,16,20,60]; const best=opts.reduce((a,b)=>Math.abs(b-want)<Math.abs(a-want)?b:a);
+    $("#passageCount").value=String(best);
+    const url = typeof r.sefaria==="string" && /^https:\/\/www\.sefaria\.org\//.test(r.sefaria) ? r.sefaria : "https://www.sefaria.org/";
+    $("#sefLink").href=url; $("#assistLinks").hidden=false;
+    assistInfo={ref,url};
+    $("#extText").value=extInstruction(); $("#extText").hidden=true;
+    if($("#passageText").value.trim()){ as("הקטע זוהה. מוציא מילים מהטקסט שבתיבה...","ok"); $("#passageBtn").click(); }
+    else as(`הקטע זוהה: ${ref}. עכשיו הטקסט: פתחו את הקטע בספריא והעתיקו אותו לתיבה "טקסט הקטע", או לחצו "העתק הוראה לתוסף Claude בכרום" והדביקו אותה בתוסף.`,"ok");
+  }catch(e){
+    as(e&&e.code==="not_granted"?"Claude לא אושר כאן. מלאו את פרטי הקטע ידנית.":e&&e.code==="rate_limited"?"יותר מדי בקשות כרגע. נסו שוב בעוד דקה.":"לא הצלחתי להבין את ההוראה. נסו שוב או מלאו ידנית.","err");
+  }finally{ btn.disabled=false; }
+};
+function extInstruction(){
+  const i=assistInfo||{ref:$("#passageRef").value.trim(),url:"https://www.sefaria.org/"};
+  return `פתח בלשונית חדשה את ${i.url} ומצא בתלמוד הבבלי את הקטע: ${i.ref}. העתק את לשון הגמרא של הקטע הזה בלבד, מתחילתו ועד סופו, בלי פירושים. חזור ללשונית של המשחק "זירת הארמית", הדבק את הטקסט בתיבה "טקסט הקטע (מומלץ מאוד)", ולחץ על הכפתור "הוצא מילים מהקטע".`;
+}
+$("#copyExt").onclick=()=>{
+  const t=extInstruction(); const box=$("#extText"); box.value=t;
+  const done=()=>setStatus("ההוראה הועתקה. פתחו את התוסף Claude בכרום והדביקו אותה שם.","ok","#assistStatus");
+  try{ navigator.clipboard.writeText(t).then(done,()=>{ box.hidden=false; box.select(); setStatus("סמנו את ההוראה שמופיעה כאן והעתיקו אותה (Ctrl+C).","","#assistStatus"); }); }
+  catch(e){ box.hidden=false; box.select(); }
+};
+
+/* ---------- players config ---------- */
+function renderTeamCfg(){
+  const box=$("#teamCfg"); box.textContent=""; teams=[];
+  roster.forEach((st,ri)=>{
+    let t=null;
+    if(st.present && teams.length<MAX_PLAYERS){ const i=teams.length; t={name:st.name,color:COLORS[i],key:KEYS[i],score:0,streak:0,correct:0}; teams.push(t); }
+    const d=document.createElement("div"); d.className="teamcfg"+(t?"":" absent"); d.style.setProperty("--c",t?t.color:"var(--muted)");
+    const cb=document.createElement("input"); cb.type="checkbox"; cb.id="st-"+ri; cb.checked=st.present; cb.setAttribute("aria-label",st.name+" נוכח");
+    cb.onchange=()=>{
+      if(cb.checked && roster.filter(x=>x.present).length>=MAX_PLAYERS){ cb.checked=false; setStatus("אפשר עד 10 משתתפים במשחק. הורידו סימון ממישהו אחר קודם.","err","#rosterStatus"); return; }
+      st.present=cb.checked; setStatus("","","#rosterStatus"); save(); renderTeamCfg();
+    };
+    const who=document.createElement("label"); who.className="who"; who.htmlFor=cb.id; who.textContent=st.name;
+    d.append(cb,who);
+    if(t){ const k=document.createElement("span"); k.className="keycap"; k.textContent="מקש "+t.key.label; d.appendChild(k); }
+    const eb=document.createElement("button"); eb.type="button"; eb.className="rm"; eb.textContent="✏️";
+    eb.title="שינוי השם"; eb.setAttribute("aria-label","שינוי השם של "+st.name);
+    eb.onclick=()=>{
+      const inp=document.createElement("input"); inp.type="text"; inp.maxLength=18; inp.value=st.name; inp.style.flex="1"; inp.style.minWidth="0"; inp.setAttribute("aria-label","שם חדש ל"+st.name);
+      const ok=document.createElement("button"); ok.type="button"; ok.className="mini go"; ok.textContent="שמור";
+      const no=document.createElement("button"); no.type="button"; no.className="mini"; no.textContent="ביטול"; no.onclick=()=>renderTeamCfg();
+      ok.onclick=()=>{
+        const v=inp.value.trim().replace(/\s+/g," ").slice(0,18);
+        if(!v){ setStatus("השם לא יכול להיות ריק.","err","#rosterStatus"); inp.focus(); return; }
+        if(v===st.name){ renderTeamCfg(); return; }
+        if(roster.some(x=>x!==st && x.name===v)){ setStatus(`${v} כבר ברשימה.`,"err","#rosterStatus"); inp.focus(); return; }
+        const old=st.name, hadOwn=!!st.ph;
+        st.name=v; st.ph=null;          // a personal password is tied to the name, so it goes back to 1234
+        save(); renderTeamCfg();
+        setStatus(`${old} שונה ל${v}.`+(hadOwn?" הסיסמה האישית חזרה ל-1234, ואפשר לקבוע חדשה ב-🔑.":""),"ok","#rosterStatus");
+      };
+      inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); ok.click(); } if(e.key==="Escape"){ e.preventDefault(); renderTeamCfg(); } });
+      d.replaceChildren(inp,ok,no); inp.focus(); inp.select();
+    };
+    d.appendChild(eb);
+    const kb=document.createElement("button"); kb.type="button"; kb.className="rm"; kb.textContent="🔑";
+    kb.title = st.ph ? "סיסמה אישית – לחצו לשינוי" : "סיסמה 1234 – לחצו לשינוי"; kb.setAttribute("aria-label","שינוי הסיסמה של "+st.name);
+    kb.onclick=()=>{
+      const inp=document.createElement("input"); inp.type="text"; inp.maxLength=20; inp.placeholder=st.ph?"סיסמה חדשה":"עכשיו: 1234"; inp.style.width="120px"; inp.setAttribute("aria-label","סיסמה חדשה ל"+st.name);
+      const ok=document.createElement("button"); ok.type="button"; ok.className="mini go"; ok.textContent="שמור";
+      ok.onclick=async()=>{ const v=inp.value.trim(); if(v.length<4){ setStatus("סיסמה צריכה להיות לפחות 4 תווים.","err","#rosterStatus"); inp.focus(); return; }
+        st.ph = v==="1234" ? null : await hashStudent(st.name,v); save(); renderTeamCfg(); setStatus(`הסיסמה של ${st.name} עודכנה.`,"ok","#rosterStatus"); };
+      inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); ok.click(); } });
+      d.replaceChildren(who,inp,ok); inp.focus();
+    };
+    d.appendChild(kb);
+    const rm=document.createElement("button"); rm.type="button"; rm.className="rm"; rm.textContent="✕"; rm.title="הסר מהרשימה הקבועה"; rm.setAttribute("aria-label","הסר את "+st.name+" מהרשימה הקבועה");
+    rm.onclick=()=>{
+      if(!rm.classList.contains("sure")){ rm.classList.add("sure"); rm.textContent="למחוק?"; setTimeout(()=>{ rm.classList.remove("sure"); rm.textContent="✕"; },3000); return; }
+      roster.splice(ri,1); save(); renderTeamCfg(); setStatus(`${st.name} הוסר מהרשימה הקבועה.`,"","#rosterStatus");
+    };
+    d.appendChild(rm); box.appendChild(d);
+  });
+  const n=teams.length;
+  $("#presentCount").textContent = `${n} משחקים היום מתוך ${roster.length}`;
+  save();
+}
+try{ const r=localStorage.getItem("aramaic-react"); if(r==="face"||r==="phrase") $("#reactStyle").value=r; }catch(e){}
+$("#reactStyle").onchange=save;
+const RULES={all:"כל תלמיד לוחץ על המקש שלו (או על הכפתור שלו) כשהוא יודע, ובוחר תשובה. כל מי שענה נכון בזמן מקבל נקודות: מי שלחץ מהר מקבל עד 150, ומי שלחץ ברגע האחרון 50. רצף תשובות נכונות מכפיל. טעות לא מורידה נקודות.",
+  first:"מי שלוחץ ראשון (המקש שלו או הכפתור שלו) עונה. תשובה נכונה: 100 נקודות + בונוס מהירות + כפולת רצף. טעות: מינוס 50 והתור עובר לשאר המשתתפים."};
+function showRules(){ $("#rulesHint").textContent=RULES[$("#playMode").value]||RULES.all; }
+try{ const m=localStorage.getItem("aramaic-playmode"); if(m==="all"||m==="first") $("#playMode").value=m; }catch(e){}
+$("#playMode").onchange=()=>{ showRules(); try{ localStorage.setItem("aramaic-playmode",$("#playMode").value); }catch(e){} };
+showRules();
+function showMulti(){ $("#multiHint").hidden = $("#deviceMode").value!=="multi"; }
+try{ const bv=localStorage.getItem("aramaic-board"); if(bv==="all"||bv==="admin") $("#boardVis").value=bv; }catch(e){}
+$("#boardVis").onchange=()=>{ try{ localStorage.setItem("aramaic-board",$("#boardVis").value); }catch(e){} scheduleBroadcast(); };
+try{ const dm=localStorage.getItem("aramaic-device2"); if(dm==="one"||dm==="multi") $("#deviceMode").value=dm; }catch(e){}
+$("#deviceMode").onchange=()=>{ showMulti(); try{ localStorage.setItem("aramaic-device2",$("#deviceMode").value); }catch(e){} };
+showMulti();
+$("#allIn").onclick=()=>{ roster.forEach((x,i)=>x.present=i<MAX_PLAYERS); renderTeamCfg(); if(roster.length>MAX_PLAYERS) setStatus("סומנו 10 הראשונים, כי אפשר עד 10 משתתפים.","","#rosterStatus"); };
+$("#allOut").onclick=()=>{ roster.forEach(x=>x.present=false); renderTeamCfg(); };
+$("#addStudent").onclick=()=>{
+  const inp=$("#newStudent"), name=inp.value.trim().slice(0,18);
+  if(!name){ setStatus("כתבו את שם התלמיד.","err","#rosterStatus"); inp.focus(); return; }
+  if(roster.some(x=>x.name===name)){ setStatus(`${name} כבר ברשימה.`,"err","#rosterStatus"); return; }
+  const present = roster.filter(x=>x.present).length < MAX_PLAYERS;
+  roster.push({name,present,ph:null}); inp.value=""; renderTeamCfg();
+  setStatus(present?`${name} נוסף לרשימה הקבועה.`:`${name} נוסף לרשימה, בלי סימון, כי כבר יש 10 משתתפים.`,"ok","#rosterStatus");
+};
+$("#newStudent").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#addStudent").click(); } });
+$("#qMode").onchange=()=>{ $("#qNum").hidden = $("#qMode").value!=="num"; $("#qReps").hidden = $("#qMode").value!=="rep"; if(!$("#qNum").hidden) $("#qNum").focus(); };
+
+/* ---------- game logic ---------- */
+let qs=[], qi=0, state="idle", buzzedTeam=null, locked=new Set(), current=null;
+// "all" mode: everyone may answer; the moment you press your key is your time
+let playMode="all", queue=[], activeP=null, answers=new Map(), activeTimer=null;
+let timeMax=15, deadline=0, timerId=null, answerTimer=null, lastTick=-1, fwTimer=null;
+const shuffle=a=>{ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const norm=s=>s.trim().replace(/\s+/g," ");
+
+function show(id){ if(!isAdmin && (id==="home"||id==="setup"||id==="game"||id==="end")) id="gate";
+  ["gate","home","setup","game","end","player"].forEach(s=>$("#"+s).hidden = s!==id); document.body.classList.toggle("playing",id==="game"); $("#game").classList.toggle("hostmode",id==="game" && remote()); $("#hostPanel").hidden=!(id==="game" && remote()); scrollTo({top:0}); }
+
+$("#startBtn").onclick=()=>startClick();
+function startGame(){
+  startMsg("");
+  // one entry per distinct word and per distinct translation, so no question has two right answers
+  const seenW=new Set(), seenT=new Set(), pool=[];
+  for(const x of words){ const w=norm(x.w||""), t=norm(x.t||""); if(!w||!t||seenW.has(w)||seenT.has(t)) continue; seenW.add(w); seenT.add(t); pool.push({w,t}); }
+  if(pool.length<4){ startMsg(`צריך לפחות 4 מילים עם תרגומים שונים (יש ${pool.length}).`,"err"); return; }
+  if(!teams.length){ startMsg("סמנו לפחות תלמיד אחד שמשתתף היום.","err"); return; }
+  playMode = $("#playMode").value==="first" && !remote() ? "first" : "all";   // several computers always use "everyone answers"
+  ac(); clearInterval(fwTimer); parts=[];
+  teams.forEach(t=>{t.score=0;t.streak=0;t.correct=0;});
+  timeMax=Math.max(5,Math.min(60,Math.round(+$("#qTime").value)||15)); $("#qTime").value=timeMax;
+  let n;
+  if($("#qMode").value==="all") n=pool.length;               // every word once
+  else if($("#qMode").value==="rep") n=pool.length*(+$("#qReps").value||2); // every word the same number of times
+  else { n=Math.max(1,Math.min(200,Math.round(+$("#qNum").value)||10)); $("#qNum").value=n; }
+  const mode=$("#mode").value;
+  qs=[]; let bag=[];
+  for(let i=0;i<n;i++){
+    if(!bag.length){ bag=shuffle([...pool]); if(qs.length && bag[bag.length-1]===qs[qs.length-1].item && bag.length>1) [bag[0],bag[bag.length-1]]=[bag[bag.length-1],bag[0]]; }
+    const item=bag.pop(); const dir= mode==="mix" ? (Math.random()<.5?"a2h":"h2a") : mode;
+    const others=shuffle(pool.filter(x=>x!==item)).slice(0,3);
+    qs.push({item,dir,opts:shuffle([item,...others])});
+  }
+  const sl=$("#sourceLine"); sl.textContent = sourceName ? "מתוך: "+sourceName : ""; sl.hidden=!sourceName;
+  const cl=$("#codeLine"); cl.textContent = remote() ? "קוד משחק: "+gameCode : ""; cl.hidden=!remote();
+  renderBuzzers(); show("game"); qi=0;
+  if(remote()) hostBegin(); else nextQ();
+}
+
+function renderBuzzers(){
+  const box=$("#buzzers"); box.textContent=""; box.classList.toggle("many",teams.length>6); box.style.setProperty("--cols",Math.ceil(teams.length/2));
+  teams.forEach((t,i)=>{
+    const b=document.createElement("button"); b.type="button"; b.className="buzz"; b.id="buzz-"+i; b.style.setProperty("--c",t.color);
+    const nm=document.createElement("span"); nm.className="nm"; nm.textContent=t.name;
+    const sc=document.createElement("span"); sc.className="sc"; sc.textContent=t.score;
+    const k=document.createElement("span"); k.className="k"; k.textContent="מקש "+t.key.label;
+    b.append(nm,sc,k);
+    b.addEventListener("pointerdown",e=>{ if(e.button!==0) return; e.preventDefault(); doBuzz(i); });
+    b.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); e.stopPropagation(); doBuzz(i);} });
+    box.appendChild(b);
+  });
+}
+function updateBuzzers(){
+  const best=Math.max(...teams.map(t=>t.score));
+  teams.forEach((t,i)=>{ const b=$("#buzz-"+i); if(!b) return;
+    const isActive = playMode==="all" ? !!activeP && activeP.i===i : buzzedTeam===i;
+    b.classList.toggle("active",isActive); b.classList.toggle("out",locked.has(i));
+    b.classList.toggle("queued",playMode==="all" && queue.some(q=>q.i===i));
+    b.classList.toggle("answered",playMode==="all" && state!=="done" && answers.has(i));
+    b.querySelector(".badge")?.remove();
+    if(state==="lobby"){
+      const g=document.createElement("span"); g.className="badge"; g.textContent=online.has(t.name)?"מחובר":"לא מחובר"; b.appendChild(g);
+    } else if(playMode==="all" && state!=="done" && state!=="idle"){
+      const txt = answers.has(i) ? (answers.get(i).idx<0 ? "לא בחר בזמן" : "✓ ענה") : isActive ? "בוחר..." : queue.some(q=>q.i===i) ? "ממתין לתור" : "";
+      if(txt){ const g=document.createElement("span"); g.className="badge"; g.textContent=txt; b.appendChild(g); }
+    }
+    b.classList.toggle("leader",best>0 && t.score===best);
+    b.querySelector(".streak")?.remove();
+    if(t.streak>=2){ const s=document.createElement("span"); s.className="streak"; s.textContent=`${streakTitle(t.streak)} ×${t.streak}`; b.appendChild(s); }
+  });
+  scheduleBroadcast();
+}
+const scoreAnims={};
+function animateScore(i,to){
+  const el=$("#buzz-"+i+" .sc"); if(!el) return;
+  const from=+el.textContent||0, st=performance.now(), id=(scoreAnims[i]||0)+1; scoreAnims[i]=id;
+  const step=now=>{ if(scoreAnims[i]!==id) return; const k=Math.min(1,(now-st)/600); el.textContent=Math.round(from+(to-from)*k); if(k<1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
+function stopTimers(){ clearInterval(timerId); clearTimeout(answerTimer); timerId=null; answerTimer=null; }
+function nextQ(){
+  stopTimers();
+  if(qi>=qs.length){ endGame(); return; }
+  current=qs[qi]; buzzedTeam=null; locked=new Set(); state="open";
+  clearTimeout(activeTimer); queue=[]; activeP=null; answers=new Map(); lastGains=[]; $("#roundTable").textContent="";
+  $("#qcount").textContent=`שאלה ${qi+1} מתוך ${qs.length}`;
+  const prompt = current.dir==="a2h" ? current.item.w : current.item.t;
+  $("#ask").textContent = current.dir==="a2h" ? "מה פירוש" : "איך אומרים בארמית";
+  const wEl=$("#word"); wEl.textContent=""; wEl.style.fontFamily = current.dir==="a2h" ? "var(--aram)" : "var(--display)";
+  // animate per word (not per letter) so Hebrew final letters and spacing stay correct
+  prompt.split(" ").forEach((part,i,arr)=>{ const s=document.createElement("span"); s.textContent=part; s.style.animationDelay=(i*.12)+"s"; wEl.appendChild(s); if(i<arr.length-1) wEl.appendChild(document.createTextNode(" ")); });
+  setBuzzed(playMode==="all" ? "כל אחד לוחץ על המקש שלו ובוחר תשובה. מהר יותר = יותר נקודות!" : "מי ראשון? לחצו!","var(--ink)");
+  $("#reveal").textContent=""; $("#nextBtn").hidden=true;
+  const box=$("#opts"); box.textContent="";
+  current.opts.forEach((o,i)=>{
+    const b=document.createElement("button"); b.type="button"; b.className="opt"; b.id="opt-"+i;
+    const n=document.createElement("b"); n.textContent=i+1;
+    const tx=document.createElement("span"); tx.textContent = current.dir==="a2h" ? o.t : o.w;
+    if(current.dir==="h2a") tx.style.fontFamily="var(--aram)";
+    b.append(n,tx); b.onclick=()=>answer(i); box.appendChild(b);
+  });
+  updateBuzzers(); sfx.reveal();
+  deadline=performance.now()+timeMax*1000; lastTick=-1; setTimer();
+  timerId=setInterval(()=>{
+    const left=timeLeft(); setTimer();
+    const sec=Math.ceil(left);
+    if(sec<=3 && sec>0 && sec!==lastTick){ lastTick=sec; sfx.tick(); }
+    if(left<=0) timeUp();
+  },100);
+}
+const timeLeft=()=>Math.max(0,(deadline-performance.now())/1000);
+function setTimer(){ $("#timerBar").style.transform=`scaleX(${timeLeft()/timeMax})`; }
+function setBuzzed(text,color){ const b=$("#buzzed"); b.textContent=text; b.style.color=color; }
+
+function doBuzz(i){
+  if(playMode==="all") return buzzAll(i);
+  if(state!=="open" || locked.has(i) || !teams[i]) return;
+  buzzedTeam=i; state="buzzed"; sfx.buzz();
+  const t=teams[i]; setBuzzed(`${t.name} עונה! בחרו תשובה (1-4)`,t.color);
+  const r=$("#buzz-"+i).getBoundingClientRect(); burst(r.left+r.width/2,r.top,t.color,30,.5);
+  updateBuzzers();
+  clearTimeout(answerTimer); answerTimer=setTimeout(()=>{ if(state==="buzzed"&&buzzedTeam===i) wrongFor(i,null); },7000);
+}
+
+function answer(idx){
+  if(playMode==="all"){ if(!activeP && state==="open" && teams.length===1) buzzAll(0); return answerAll(idx); }
+  if(state==="open" && teams.length===1) doBuzz(0);
+  if(state!=="buzzed"){ if(state==="open") setBuzzed("קודם לוחצים על הלחצן!","var(--gold)"); return; }
+  const btn=$("#opt-"+idx); if(!btn||btn.disabled) return;
+  clearTimeout(answerTimer);
+  const i=buzzedTeam, t=teams[i], ok=current.opts[idx]===current.item;
+  if(ok){
+    state="done"; stopTimers();
+    t.streak++; t.correct++;
+    const mult=Math.min(3,1+(t.streak-1)*.5);
+    const gain=Math.round((100+Math.round(timeLeft()/timeMax*50))*mult);
+    t.score+=gain; animateScore(i,t.score);
+    btn.classList.add("right"); document.querySelectorAll(".opt").forEach(b=>{ b.disabled=true; if(b!==btn) b.classList.add("dim"); });
+    teams.forEach((o,k)=>{ if(k!==i) o.streak=0; });
+    celebrate(t,i,btn,gain);
+    finishQ();
+  }else{ btn.classList.add("wrong"); btn.disabled=true; wrongFor(i,btn); }
+}
+
+function celebrate(t,i,btn,gain){
+  sfx.right();
+  const p=pick(PRAISE);
+  stamp(p.t,p.e,t.name,t.color,"happy");
+  const st=$("#stage"); st.style.setProperty("--wc",t.color); st.classList.remove("glowwin","shake"); void st.offsetWidth; st.classList.add("glowwin");
+  const r=btn.getBoundingClientRect(); burst(r.left+r.width/2,r.top+r.height/2,t.color,120,1.1);
+  floatText($("#buzz-"+i),"+"+gain,t.color);
+  // rotate between book rain and abbreviation rain; streaks bring both
+  if(t.streak>=3){ bookRain(26); abbrRain(18,t.color); banner(`${t.name}: ${streakTitle(t.streak)}! רצף של ${t.streak}`); }
+  else if(t.correct%2) bookRain(16); else abbrRain(16,t.color);
+  setBuzzed(t.streak>=2 ? `${p.t} ${t.name} – ${streakTitle(t.streak)}` : `${p.t} ${t.name} +${gain}`, t.color);
+}
+
+function wrongFor(i,btn){
+  const t=teams[i]; t.score=Math.max(0,t.score-50); animateScore(i,t.score);
+  t.streak=0; locked.add(i); buzzedTeam=null; sfx.wrong(); floatText($("#buzz-"+i),"−50","#ff4d6d");
+  const st=$("#stage"); st.classList.remove("shake","glowwin"); void st.offsetWidth; st.classList.add("shake");
+  const o=pick(OOPS);
+  if(locked.size>=teams.length){
+    stamp(o.t,o.e,"","#ff4d6d","sad");
+    setBuzzed(btn?`${o.t} אף אחד לא ענה נכון`:"לא נבחרה תשובה בזמן","var(--bad)"); revealAnswer();
+  } else {
+    stamp(o.t,o.e,t.name,"#ff4d6d","sad");
+    state="open"; setBuzzed(`${btn?o.t:"איטי מדי!"} ${t.name} – השאר יכולים לנסות`,"var(--bad)");
+  }
+  updateBuzzers();
+}
+function buzzAll(i){
+  if((state!=="open") || !teams[i] || answers.has(i) || queue.some(q=>q.i===i) || (activeP && activeP.i===i)) return;
+  queue.push({i,t:timeMax-timeLeft()});          // speed = when you pressed, not how long you chose
+  sfx.buzz();
+  const r=$("#buzz-"+i).getBoundingClientRect(); burst(r.left+r.width/2,r.top,teams[i].color,18,.4);
+  if(!activeP) nextChooser(); else updateBuzzers();
+}
+function nextChooser(){
+  clearTimeout(activeTimer); activeP=queue.shift()||null;
+  if(!activeP){
+    updateBuzzers();
+    if(answers.size>=teams.length || state==="closing") revealAll();
+    else setBuzzed(`ענו ${answers.size} מתוך ${teams.length}. מי עוד יודע?`,"var(--ink)");
+    return;
+  }
+  const t=teams[activeP.i]; setBuzzed(`${t.name} בוחר תשובה (1-4)`,t.color);
+  const me=activeP;
+  activeTimer=setTimeout(()=>{ if(activeP===me){ answers.set(me.i,{idx:-1,t:me.t}); floatText($("#buzz-"+me.i),"איטי מדי","#ff4d6d"); nextChooser(); } },6000);
+  updateBuzzers();
+}
+function answerAll(idx){
+  if(!activeP){ if(state==="open") setBuzzed("קודם לוחצים על המקש שלך!","var(--gold)"); return; }
+  if(!current.opts[idx]) return;
+  clearTimeout(activeTimer);
+  const i=activeP.i; answers.set(i,{idx,t:activeP.t}); sfx.pop();
+  floatText($("#buzz-"+i),"✓",teams[i].color);   // the choice stays secret until everyone is done
+  activeP=null; nextChooser();
+}
+function revealAll(){
+  if(state==="done"||state==="idle") return;
+  state="done"; clearInterval(timerId); timerId=null; clearTimeout(activeTimer); activeP=null; queue=[];
+  const idx=current.opts.indexOf(current.item);
+  document.querySelectorAll(".opt").forEach((b,k)=>{ b.disabled=true; b.classList.add(k===idx?"right":"dim"); });
+  const results=[]; lastGains=teams.map(()=>0);
+  teams.forEach((t,i)=>{
+    const a=answers.get(i);
+    if(a && a.idx===idx){
+      t.streak++; t.correct++;
+      const mult=Math.min(3,1+(t.streak-1)*.5), speed=Math.max(0,1-a.t/timeMax);
+      const gain=Math.round((50+100*speed)*mult);       // 50 for a last-second answer, up to 150 for an instant one
+      t.score+=gain; animateScore(i,t.score); floatText($("#buzz-"+i),"+"+gain,t.color);
+      results.push({t,i,gain,time:a.t}); lastGains[i]=gain;
+    } else { t.streak=0; if(a) floatText($("#buzz-"+i),"✗","#ff4d6d"); }
+  });
+  results.sort((a,b)=>a.time-b.time);
+  const st=$("#stage");
+  if(results.length){
+    const best=results[0], p=pick(PRAISE);
+    sfx.right(); stamp(p.t,p.e,`הכי מהיר: ${best.t.name}`,best.t.color,"happy");
+    st.style.setProperty("--wc",best.t.color); st.classList.remove("glowwin","shake"); void st.offsetWidth; st.classList.add("glowwin");
+    const r=$("#opt-"+idx).getBoundingClientRect(); burst(r.left+r.width/2,r.top+r.height/2,best.t.color,60+results.length*20,1.1);
+    if(best.t.streak>=3){ bookRain(26); abbrRain(18,best.t.color); banner(`${best.t.name}: ${streakTitle(best.t.streak)}! רצף של ${best.t.streak}`); }
+    else if(qi%2) bookRain(16); else abbrRain(16,best.t.color);
+    setBuzzed(results.length===teams.length ? "כולם ענו נכון!" : `${results.length} ענו נכון`,best.t.color);
+  } else {
+    const o=pick(OOPS);
+    if(answers.size){ sfx.wrong(); stamp(o.t,"אף אחד לא ענה נכון","","#ff4d6d","sad"); setBuzzed("אף אחד לא ענה נכון","var(--bad)"); }
+    else { sfx.teiku(); stamp("תיקו!","תשבי יתרץ קושיות ובעיות – אף אחד לא ענה","","#ffc83d","sad"); setBuzzed("תיקו! אף אחד לא ענה","var(--gold)"); }
+    st.classList.remove("shake","glowwin"); void st.offsetWidth; st.classList.add("shake");
+  }
+  finishQ();
+  if(results.length) $("#reveal").textContent += "  ·  הכי מהיר: " + results[0].t.name + ` (${results[0].time.toFixed(1)} שנ׳)`;
+  const optText=k=>{ const o=current.opts[k]; return o ? (current.dir==="a2h"?o.t:o.w) : ""; };
+  renderBoard($("#roundTable"), teams.map((t,i)=>{ const a=answers.get(i);
+    return {name:t.name,color:t.color,ok:a&&a.idx>=0?a.idx===idx:null,choice:a&&a.idx>=0?`בחר: ${optText(a.idx)} · ${a.t.toFixed(1)} שנ׳`:"לא ענה",gain:lastGains[i],score:t.score}; })
+    .sort((a,b)=>b.gain-a.gain||b.score-a.score));
+  scheduleBroadcast();
+}
+function timeUp(){
+  if(state==="done") return;
+  if(playMode==="all"){
+    clearInterval(timerId); timerId=null;
+    if(activeP || queue.length){ state="closing"; setBuzzed("נגמר הזמן! מי שכבר לחץ מסיים לענות","var(--gold)"); updateBuzzers(); }
+    else revealAll();
+    return;
+  }
+  stopTimers(); sfx.teiku();
+  stamp("תיקו!","תשבי יתרץ קושיות ובעיות – נגמר הזמן","","#ffc83d","sad");
+  setBuzzed("תיקו! נגמר הזמן","var(--gold)"); revealAnswer();
+}
+function revealAnswer(){
+  state="done"; stopTimers(); buzzedTeam=null;
+  const idx=current.opts.indexOf(current.item);
+  document.querySelectorAll(".opt").forEach((b,k)=>{ b.disabled=true; if(k===idx) b.classList.add("right"); else b.classList.add("dim"); });
+  teams.forEach(t=>t.streak=0); finishQ();
+}
+function finishQ(){
+  buzzedTeam=null; updateBuzzers();
+  $("#reveal").textContent=`${current.item.w} = ${current.item.t}`;
+  $("#nextBtn").hidden=false; $("#nextBtn").textContent = qi+1>=qs.length ? "לתוצאות!" : "השאלה הבאה ←";
+  $("#nextBtn").focus({preventScroll:true});
+}
+$("#nextBtn").onclick=()=>{ if(state==="lobby"){ qi=0; nextQ(); return; } if(state!=="done") return; qi++; nextQ(); };
+$("#skipBtn").onclick=()=>{ if(state==="done"){ qi++; nextQ(); } else if(state!=="idle"){ if(playMode==="all") revealAll(); else { setBuzzed("דילגנו","var(--muted)"); revealAnswer(); } } };
+$("#quitBtn").onclick=endGame;
+
+function endGame(){
+  hostStopTimers();
+  stopTimers(); clearTimeout(activeTimer); activeP=null; queue=[]; state="idle"; show("end");
+  document.querySelectorAll(".stamp,.banner").forEach(x=>x.remove());
+  const ranked=[...teams].sort((a,b)=>b.score-a.score);
+  const placeOf=t=>1+teams.filter(o=>o.score>t.score).length; // equal scores share a place
+  const top=ranked[0]; const tied=ranked.filter(t=>t.score===top.score);
+  if(top.score===0) $("#winner").textContent="נגמר! נסו שוב";
+  else if(tied.length>1) $("#winner").textContent=`תיקו בין ${tied.map(t=>t.name).join(" ו")}!`;
+  else $("#winner").textContent=`${top.name} מנצח!`;
+  $("#endsub").textContent = top.score===0 ? "אף אחד לא צבר נקודות הפעם" : tied.length>1 ? `${top.score} נקודות לכל אחד` : `${top.correct===1?"תשובה נכונה אחת":top.correct+" תשובות נכונות"} · ${top.score} נקודות`;
+  const pod=$("#podium"); pod.textContent=""; const rest=$("#rest"); rest.textContent="";
+  const podTeams=top.score>0 ? ranked.slice(0,3) : [];
+  const order = podTeams.length===3 ? [podTeams[1],podTeams[0],podTeams[2]] : podTeams;
+  const H={1:300,2:240,3:190};
+  order.forEach(t=>{
+    const place=placeOf(t); const d=document.createElement("div"); d.className="pod"; d.style.setProperty("--c",t.color);
+    d.style.height=(H[place]||170)+"px"; d.style.animationDelay=(place===1?.6:place===2?.3:0)+"s";
+    const p=document.createElement("div"); p.className="place"; p.textContent=place;
+    const n=document.createElement("div"); n.className="nm"; n.textContent=t.name;
+    const ti=document.createElement("div"); ti.className="title"; ti.textContent=RANK_TITLES[place-1]||"בר בי רב";
+    const s=document.createElement("div"); s.className="sc"; s.textContent=t.score;
+    d.append(p,n,ti,s); pod.appendChild(d);
+  });
+  ranked.slice(podTeams.length).forEach((t,j)=>{
+    const li=document.createElement("li"); li.style.setProperty("--c",t.color); li.style.animationDelay=(1+j*.08)+"s";
+    const p=document.createElement("span"); p.className="p"; p.textContent=placeOf(t);
+    const n=document.createElement("span"); n.textContent=t.name+" ";
+    const sm=document.createElement("small"); sm.textContent="בר בי רב"; n.appendChild(sm);
+    const s=document.createElement("span"); s.className="s"; s.textContent=t.score;
+    li.append(p,n,s); rest.appendChild(li);
+  });
+  sfx.fanfare(); bookRain(30); $("#roundTable").textContent=""; scheduleBroadcast();
+  clearInterval(fwTimer); let k=0;
+  fwTimer=setInterval(()=>{ burst(innerWidth*(.15+Math.random()*.7),innerHeight*(.15+Math.random()*.35),top.color,110,1); sfx.pop(); if(++k>9) clearInterval(fwTimer); },350);
+}
+$("#againBtn").onclick=()=>startClick();
+$("#backBtn").onclick=()=>{ clearInterval(fwTimer); show("setup"); scheduleBroadcast(); };
+
+/* ---------- several computers ----------
+   Pages talk through the site's database (cloud.js). The admin's page is the host and the only judge:
+   each student plays at his own pace; the host sends him one question at a time (never the answer),
+   times it, checks the answer, and sends back the result. Every page gets the live scoreboard.
+   A student must claim his name with his password; after that the host accepts answers for that name
+   only from that page (the platform stamps each message with the sending page, so this cannot be faked). */
+function roomProblem(){ return "החיבור לשרת לא הצליח הפעם. בדקו שיש אינטרנט ונסו שוב בעוד רגע."; }
+let peerSeen=new Map(), deviceMode="one", gameRoom=null, gameCode="", online=new Set(), claims=new Map(), bTimer=null, beatTimer=null, lastGains=[], hostUnsubs=[], S=[], hostEndTimer=null;
+function remote(){ return deviceMode==="multi" && !!gameRoom; }
+async function hashStudent(name,pw){ return hashPass("student:"+name+":"+pw); }
+async function startClick(){
+  deviceMode=$("#deviceMode").value;
+  if(deviceMode==="multi"){
+    startMsg("פותח משחק לכמה מחשבים...");
+    if(!(await openHostRoom())){ deviceMode="one"; startMsg(roomProblem()+" בינתיים אפשר לבחור \"מחשב אחד לכולם\".","err"); return; }
+    startMsg("");
+  } else if(gameRoom) await closeHostRoom();
+  startGame();
+}
+async function openHostRoom(){
+  if(gameRoom) return true;
+
+  const code=String(Math.floor(1000+Math.random()*9000));
+  try{ gameRoom=await window.arena.join(code,true); }catch(e){ gameRoom=null; return false; }
+  gameCode=code;
+  hostUnsubs.push(gameRoom.on("claim",m=>hostClaim(m)));
+  hostUnsubs.push(gameRoom.on("req",m=>hostReq(m)));
+  hostUnsubs.push(gameRoom.on("answer",m=>hostAnswer(m)));
+  hostUnsubs.push(gameRoom.on("hello",()=>scheduleBroadcast()));
+  hostUnsubs.push(gameRoom.onPeers(ch=>{
+    online=new Set(ch.peers.map(p=>p.peer));
+    for(const [n,peer] of [...claims]) if(!online.has(peer)) claims.delete(n);   // a closed page frees its name
+    // students speak through their presence object: a claim, a request for the next question, an answer
+    for(const p of ch.peers){
+      if(p.isMe || p.kind!=="viewer") continue;
+      const pr=p.presence||{}, seen=peerSeen.get(p.peer)||{};
+      if(pr.claim && typeof pr.claim==="object" && pr.claim.nonce && pr.claim.nonce!==seen.claim){ seen.claim=pr.claim.nonce; hostClaim({peer:p.peer,data:{code:gameCode,name:pr.claim.name,ph:pr.claim.ph,nonce:pr.claim.nonce}}); }
+      if(pr.req && typeof pr.req==="object" && pr.req.n!==seen.req){ seen.req=pr.req.n; hostReq({peer:p.peer,data:{code:gameCode,name:pr.req.name}}); }
+      if(pr.ans && typeof pr.ans==="object" && pr.ans.n!==seen.ans){ seen.ans=pr.ans.n; hostAnswer({peer:p.peer,data:{code:gameCode,name:pr.ans.name,q:pr.ans.q,idx:pr.ans.idx}}); }
+      peerSeen.set(p.peer,seen);
+    }
+    for(const k of [...peerSeen.keys()]) if(!online.has(k)) peerSeen.delete(k);
+    if(ch.joined.some(p=>!p.isMe)) scheduleBroadcast();
+    renderHost(); scheduleBroadcast();
+  }));
+  clearInterval(beatTimer); beatTimer=setInterval(()=>{ if(remote()) broadcast(); },1500);
+  return true;
+}
+function hostStopTimers(){ S.forEach(s=>clearTimeout(s.timer)); clearTimeout(hostEndTimer); }
+async function closeHostRoom(){
+  if(gameRoom){ try{ await gameRoom.emit("state",{...hostState(),phase:"setup"}); }catch(e){} }   // tell the students before leaving
+  hostUnsubs.forEach(u=>{ try{ u(); }catch(e){} }); hostUnsubs=[]; clearInterval(beatTimer); hostStopTimers();
+  const r=gameRoom; gameRoom=null; online=new Set(); claims=new Map();
+  if(r){ try{ await r.leave(); }catch(e){} }
+}
+const nameIdx=n=>teams.findIndex(t=>t.name===n);
+function owns(m){ const d=m.data; return !!d && typeof d==="object" && d.code===gameCode && typeof d.name==="string" && claims.get(d.name)===m.peer; }
+async function hostClaim(m){
+  const d=m.data;
+  if(!remote() || !d || typeof d!=="object" || d.code!==gameCode || typeof d.name!=="string" || typeof d.ph!=="string") return;
+  let ok=false;
+  if(nameIdx(d.name)>=0){ const st=roster.find(r=>r.name===d.name); const expect=(st&&st.ph)||await hashStudent(d.name,"1234"); ok = d.ph===expect; }
+  if(ok) claims.set(d.name,m.peer);
+  gameRoom.emit("claimres",{code:gameCode,nonce:String(d.nonce||"").slice(0,40),name:d.name,ok}).catch(()=>{});
+  renderHost(); scheduleBroadcast();
+}
+function hostBegin(){
+  hostStopTimers();
+  S=teams.map(()=>({q:0,sentAt:null,timer:null,lastRes:null,last:null}));
+  state="lobby"; show("game"); renderHost(); scheduleBroadcast();
+}
+function hostRun(){ if(state!=="lobby") return; state="run"; sfx.reveal(); renderHost(); scheduleBroadcast(); }
+function hostReq(m){ if(!remote() || state!=="run" || !owns(m)) return; const i=nameIdx(m.data.name); if(i>=0) sendQ(i); }
+function sendQ(i){
+  const s=S[i]; if(!s || s.q>=qs.length) return;
+  if(s.sentAt===null){
+    s.sentAt=performance.now(); clearTimeout(s.timer); const qn=s.q;
+    s.timer=setTimeout(()=>{ if(S[i]===s && s.q===qn && s.sentAt!==null) settle(i,-1,timeMax); },timeMax*1000+600);
+  }
+  const c=qs[s.q];
+  gameRoom.emit("q",{code:gameCode,to:teams[i].name,q:s.q,n:qs.length,ask:c.dir==="a2h"?"מה פירוש":"איך אומרים בארמית",dir:c.dir,
+    prompt:c.dir==="a2h"?c.item.w:c.item.t,opts:c.opts.map(o=>c.dir==="a2h"?o.t:o.w),
+    left:Math.max(0,Math.round((timeMax-(performance.now()-s.sentAt)/1000)*10)/10),tmax:timeMax}).catch(()=>{});
+}
+function hostAnswer(m){
+  if(!remote() || state!=="run" || !owns(m)) return;
+  const d=m.data, i=nameIdx(d.name); if(i<0) return; const s=S[i];
+  if(d.q!==s.q){ if(s.lastRes && s.lastRes.q===d.q) gameRoom.emit("res",s.lastRes).catch(()=>{}); return; }   // a resend: repeat the result
+  if(s.sentAt===null) return;
+  const c=qs[s.q]; if(!Number.isInteger(d.idx) || d.idx<0 || d.idx>=c.opts.length) return;
+  const el=(performance.now()-s.sentAt)/1000;
+  settle(i, el>timeMax+1 ? -1 : d.idx, Math.min(el,timeMax));
+}
+function settle(i,idx,el){
+  const s=S[i], t=teams[i], c=qs[s.q];
+  const correct=c.opts.indexOf(c.item), ok=idx===correct; let gain=0;
+  clearTimeout(s.timer);
+  if(ok){ t.streak++; t.correct++; const mult=Math.min(3,1+(t.streak-1)*.5); gain=Math.round((50+100*Math.max(0,1-el/timeMax))*mult); t.score+=gain; }
+  else t.streak=0;
+  const res={code:gameCode,to:t.name,q:s.q,correct,idx,ok,gain,score:t.score,streak:t.streak,timeout:idx<0,last:s.q+1>=qs.length,word:c.item.w,tr:c.item.t};
+  s.lastRes=res; s.last={ok,gain,timeout:idx<0}; s.q++; s.sentAt=null;
+  gameRoom.emit("res",res).catch(()=>{});
+  if(ok) sfx.pop();
+  renderHost(i); scheduleBroadcast();
+  const playing=teams.map((x,k)=>k).filter(k=>claims.has(teams[k].name) || S[k].q>0);
+  if(playing.length && playing.every(k=>S[k].q>=qs.length)){ clearTimeout(hostEndTimer); hostEndTimer=setTimeout(()=>{ if(state==="run") endGame(); },3000); }
+}
+function renderHost(flashIdx){
+  if(!remote() || (state!=="lobby" && state!=="run")) return;
+  $("#hostCode").textContent=gameCode;
+  const n=qs.length||1, joined=teams.filter(t=>claims.has(t.name)).length, finished=S.filter(s=>s.q>=qs.length).length;
+  $("#qcount").textContent = state==="lobby" ? "ממתינים לתלמידים" : "המשחק פועל";
+  $("#hostInfo").textContent = state==="lobby"
+    ? `מחוברים ${joined} מתוך ${teams.length}. כל תלמיד: "כניסה למשחק" ← הקוד ← השם שלו ← הסיסמה. כשכולם בפנים לחצו "התחל".`
+    : `${finished} סיימו מתוך ${teams.length} · ${qs.length} שאלות לכל תלמיד, כל אחד בקצב שלו`;
+  $("#hostStart").hidden = state!=="lobby";
+  const rows=teams.map((t,i)=>({t,i,s:S[i]||{q:0,last:null}})).sort((a,b)=>b.t.score-a.t.score || b.s.q-a.s.q);
+  const box=$("#liveBoard"); box.textContent="";
+  rows.forEach((r,j)=>{
+    const li=document.createElement("li"); li.style.setProperty("--c",r.t.color); li.style.setProperty("--p",(Math.min(r.s.q,qs.length)/n*100)+"%");
+    if(flashIdx===r.i) li.classList.add("flash");
+    const p=document.createElement("span"); p.className="p"; p.textContent=1+teams.filter(o=>o.score>r.t.score).length;   // equal scores share a place
+    const nm=document.createElement("span"); nm.textContent=r.t.name+" ";
+    let status;
+    if(!claims.has(r.t.name) && r.s.q===0) status="לא מחובר";
+    else if(state==="lobby") status="מחובר ✓";
+    else if(r.s.q>=qs.length) status="סיים ✓";
+    else status=`שאלה ${r.s.q+1} מתוך ${qs.length}`;
+    if(state==="run" && r.s.last) status += r.s.last.ok ? ` · אחרונה: ✓ +${r.s.last.gain}` : r.s.last.timeout ? " · אחרונה: לא ענה בזמן" : " · אחרונה: ✗";
+    if(state==="run" && !claims.has(r.t.name) && r.s.q>0 && r.s.q<qs.length) status += " · התנתק";
+    const sm=document.createElement("small"); sm.textContent=status; nm.appendChild(sm);
+    const sc=document.createElement("span"); sc.className="s"; sc.textContent=`✓ ${r.t.correct} · ${r.t.score}`;
+    li.append(p,nm,sc); box.appendChild(li);
+  });
+  if(flashIdx!==undefined && S[flashIdx] && S[flashIdx].last && S[flashIdx].last.ok){
+    const el=[...box.children].find(li=>li.classList.contains("flash"));
+    if(el){ const rc=el.getBoundingClientRect(); burst(rc.left+rc.width*.8,rc.top+rc.height/2,teams[flashIdx].color,24,.5); }
+  }
+}
+function scheduleBroadcast(){ if(!remote() || bTimer) return; bTimer=setTimeout(()=>{ bTimer=null; broadcast(); },60); }
+function broadcast(){ if(!remote()) return; let d; try{ d=hostState(); }catch(e){ return; } gameRoom.emit("state",d).catch(()=>{}); }
+function hostState(){
+  const phase = state==="lobby" ? "lobby" : state==="run" ? "run" : (state==="idle" && !$("#end").hidden) ? "end" : "setup";
+  const open=$("#boardVis").value!=="admin";   // "admin": students get no one's score (their own comes with each result)
+  return {v:2,code:gameCode,phase,n:qs.length,roster:teams.map(t=>t.name),claimed:teams.map(t=>claims.has(t.name)),board:open,
+    scores:open?teams.map(t=>t.score):null,correct:open?teams.map(t=>t.correct):null,progress:open?teams.map((t,i)=>S[i]?Math.min(S[i].q,qs.length):0):null,
+    winner: phase==="end" && open ? $("#winner").textContent : ""};
+}
+function renderBoard(el,rows){
+  el.textContent="";
+  rows.forEach((r,j)=>{
+    const li=document.createElement("li"); li.style.setProperty("--c",r.color); li.style.animationDelay=(j*.05)+"s";
+    if(r.me) li.classList.add("me");
+    const p=document.createElement("span"); p.className="p"; p.textContent = r.rank!=null ? r.rank : r.ok===true ? "✓" : r.ok===false ? "✗" : "–";
+    const n=document.createElement("span"); n.textContent=r.name+" ";
+    const sm=document.createElement("small"); sm.textContent=r.choice||""; n.appendChild(sm);
+    const sc=document.createElement("span"); sc.className="s";
+    if(r.gain){ const g=document.createElement("bdi"); g.textContent="+"+r.gain; g.style.color="var(--good)"; sc.append(g," · "); }
+    sc.append(`סה״כ ${r.score}`);
+    li.append(p,n,sc); el.appendChild(li);
+  });
+}
+
+/* ----- the student's own computer ----- */
+const P={score:0,room:null,code:"",name:"",d:null,nonce:"",claimed:false,curQ:null,answered:false,resend:null,poll:null,tick:null,found:null,claimT:null,advance:null,deadline:0,finished:false,endShown:false};
+function pSet(patch){ if(P.room) P.room.presence(patch).catch(()=>{}); }
+function pView(v){ $("#pJoin").hidden=v!=="join"; $("#pPick").hidden=v!=="pick"; $("#pPass").hidden=v!=="pass"; $("#pPlay").hidden=v!=="play"; }
+function pStopAll(){ clearInterval(P.resend); clearInterval(P.poll); clearInterval(P.tick); clearTimeout(P.advance); clearTimeout(P.claimT); P.poll=null; P.advance=null; }
+$("#joinAsPlayer").onclick=()=>{ show("player"); if(!P.room) pView("join"); setTimeout(()=>{ if(!$("#pJoin").hidden) $("#pCode").focus(); },50); };
+$("#pCode").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#pJoinBtn").click(); } });
+$("#pJoinBtn").onclick=async()=>{
+  const st=(m,k)=>setStatus(m,k,"#pStatus");
+  const code=$("#pCode").value.replace(/\D/g,"");
+  if(code.length!==4){ st("הקוד הוא 4 ספרות, כמו שמופיע על מסך המורה.","err"); return; }
+  const btn=$("#pJoinBtn"); btn.disabled=true; st("מתחבר...");
+  try{
+
+    await pLeave();
+    try{ P.room=await window.arena.join(code,false); }catch(e){ P.room=null; st(roomProblem(),"err"); return; }
+    P.code=code;
+    P.room.on("state",m=>onHostState(m.data));
+    P.room.on("claimres",m=>onClaimRes(m.data));
+    P.room.on("q",m=>onQuestion(m.data));
+    P.room.on("res",m=>onResult(m.data));
+    P.reqN=0; P.ansN=0; pSet({role:"player",claim:null,req:null,ans:null});
+    st("מחפש את המשחק...");
+    P.found=setTimeout(()=>{ if(!P.d) st("לא נמצא משחק עם הקוד הזה. בדקו את הקוד, ושהמורה בחר \"כמה מחשבים\" ולחץ \"התחל\".","err"); },7000);
+  } finally { btn.disabled=false; }
+};
+async function pLeave(){
+  pStopAll(); clearTimeout(P.found);
+  const r=P.room; Object.assign(P,{room:null,d:null,name:"",claimed:false,curQ:null,answered:false,finished:false,endShown:false});
+  if(r){ try{ await r.leave(); }catch(e){} }
+}
+$("#pLeave").onclick=async()=>{ await pLeave(); setStatus("","","#pStatus"); show(isAdmin?"home":"gate"); };
+function onHostState(d){
+  if(!P.room || !d || typeof d!=="object" || d.code!==P.code || !Array.isArray(d.roster)) return;
+  P.d=d; clearTimeout(P.found);
+  if(!P.claimed){ if($("#pPass").hidden) renderPick(d); return; }
+  const me=d.roster.indexOf(P.name);
+  if(me<0 || !(Array.isArray(d.claimed) && d.claimed[me])){   // the name was taken by another page, or the game was reset
+    pStopAll(); P.claimed=false; P.curQ=null; pView("pass"); $("#pWho").textContent=P.name;
+    setStatus(me<0?"השם הזה לא במשחק הנוכחי. בחרו שם אחר.":"החיבור נותק. הקלידו שוב את הסיסמה.","err","#pPassStatus"); return;
+  }
+  pView("play"); renderPhase(d,me);
+}
+function renderPick(d){
+  pView("pick"); const box=$("#pNames"); box.textContent="";
+  d.roster.forEach((name,i)=>{
+    if(typeof name!=="string") return;
+    const taken=Array.isArray(d.claimed) && d.claimed[i];
+    const b=document.createElement("button"); b.type="button"; b.className="btn"+(taken?" ghost":"");
+    b.textContent = taken ? name+" (מחובר)" : name;
+    if(!taken) b.style.background=COLORS[i%COLORS.length];
+    b.onclick=()=>{ P.name=name; pView("pass"); $("#pWho").textContent=name; $("#pPw").value=""; setStatus(taken?"השם הזה כבר מחובר במחשב אחר. רק עם הסיסמה שלו אפשר להיכנס.":"","","#pPassStatus"); setTimeout(()=>$("#pPw").focus(),30); };
+    box.appendChild(b);
+  });
+}
+$("#pNotMe").onclick=()=>{ P.name=""; if(P.d) renderPick(P.d); else pView("join"); };
+$("#pPw").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#pPwBtn").click(); } });
+$("#pPwBtn").onclick=async()=>{
+  const st=(m,k)=>setStatus(m,k,"#pPassStatus");
+  const pw=$("#pPw").value; if(!pw){ st("הקלידו את הסיסמה שלכם.","err"); return; }
+  if(!P.room || !P.name) return;
+  P.nonce=Math.random().toString(36).slice(2,12);
+  pSet({claim:{name:P.name,ph:await hashStudent(P.name,pw),nonce:P.nonce}});
+  st("בודק...");
+  clearTimeout(P.claimT); P.claimT=setTimeout(()=>st("אין תשובה ממחשב המורה. נסו שוב.","err"),6000);
+};
+function onClaimRes(d){
+  if(!d || d.code!==P.code || d.nonce!==P.nonce || d.name!==P.name) return;
+  clearTimeout(P.claimT);
+  if(!d.ok){ setStatus("הסיסמה לא נכונה.","err","#pPassStatus"); $("#pPw").select(); return; }
+  P.claimed=true; P.finished=false; P.endShown=false; setStatus("","","#pPassStatus"); $("#pPw").value="";
+  P.room.presence({role:"player",name:P.name}).catch(()=>{});
+  sfx.pop();
+  if(P.d){ const me=P.d.roster.indexOf(P.name); pView("play"); if(me>=0) renderPhase(P.d,me); }
+}
+function pMsg(t,c){ const m=$("#pMsg"); m.textContent=t; m.style.color=c||"var(--ink)"; }
+function pBoard(d,me){
+  const n=+d.n||0;
+  $("#pBoard").hidden=!d.board;
+  if(!d.board){ $("#pBoard").textContent=""; return; }
+  renderBoard($("#pBoard"), d.roster.map((nm,i)=>({name:String(nm),color:COLORS[i%COLORS.length],me:i===me,score:+(d.scores?.[i])||0,
+    choice: (d.progress?.[i]>=n && n) ? "סיים ✓" : d.phase==="run" ? `שאלה ${Math.min((d.progress?.[i]||0)+1,n)} מתוך ${n}` : ""}))
+    .map((r,i)=>({...r,i,prog:+(d.progress?.[i])||0}))
+    .sort((a,b)=>b.score-a.score || b.prog-a.prog || a.i-b.i)          // the same order as on the admin's screen
+    .map((r,j,all)=>({...r,rank:1+all.filter(o=>o.score>r.score).length})));
+}
+function pIdle(word,msg,color){
+  $("#pAsk").textContent=""; const w=$("#pWord"); w.textContent=word; w.style.fontFamily="var(--display)";
+  $("#pOpts").textContent=""; $("#pReveal").textContent=""; $("#pTimer").style.transform="scaleX(0)"; pMsg(msg,color);
+}
+function renderPhase(d,me){
+  const color=COLORS[me%COLORS.length];
+  $("#pMe").textContent=P.name; $("#pMe").style.color=color;
+  if(d.board) P.score=+(d.scores?.[me])||0;
+  $("#pScore").textContent=`${P.score||0} נקודות`;
+  pBoard(d,me);
+  if(d.phase==="lobby"||d.phase==="setup"){
+    pStopAll(); P.curQ=null; P.finished=false; P.endShown=false; if(d.phase==="lobby" && !d.board) P.score=0;
+    pIdle("מוכנים?", d.phase==="lobby" ? "מחכים שהמורה יתחיל..." : "המורה מכין משחק חדש...");
+    return;
+  }
+  if(d.phase==="end"){
+    pStopAll(); P.curQ=null;
+    pIdle("סוף המשחק", d.board ? String(d.winner||"") : `סיימת עם ${P.score||0} נקודות. כל הכבוד!`, "var(--gold)");
+    if(!P.endShown){ P.endShown=true; sfx.fanfare(); bookRain(20); burst(innerWidth/2,innerHeight/3,color,120,1); }
+    return;
+  }
+  // run
+  if(P.finished || (Array.isArray(d.progress) && d.progress[me]>=d.n && P.curQ===null && !P.advance)){ P.finished=true; pStopAll(); pIdle("סיימת! ✓","מחכים שכולם יסיימו...","var(--good)"); return; }
+  if(P.curQ===null && !P.advance && !P.poll) startPoll();
+}
+function startPoll(){
+  if(P.poll || !P.room) return;
+  const ask=()=>{ P.reqN=(P.reqN||0)+1; pSet({req:{name:P.name,n:P.reqN}}); };
+  ask(); P.poll=setInterval(ask,1500);
+  if(P.curQ===null) pMsg("טוען שאלה...","var(--muted)");
+}
+function onQuestion(d){
+  if(!P.claimed || !d || d.code!==P.code || d.to!==P.name || !Number.isInteger(d.q)) return;
+  if(d.q===P.curQ){ const target=performance.now()+(+d.left||0)*1000; if(Math.abs(target-P.deadline)>1500) P.deadline=target; return; }
+  if(P.advance) return;                       // still showing the last result
+  clearInterval(P.poll); P.poll=null;
+  P.curQ=d.q; P.answered=false;
+  $("#pAsk").textContent=`${String(d.ask||"")} · שאלה ${d.q+1} מתוך ${d.n}`;
+  const w=$("#pWord"); w.textContent=String(d.prompt||""); w.style.fontFamily = d.dir==="a2h" ? "var(--aram)" : "var(--display)";
+  const box=$("#pOpts"); box.textContent="";
+  (Array.isArray(d.opts)?d.opts:[]).forEach((o,i)=>{
+    const b=document.createElement("button"); b.type="button"; b.className="opt"; b.id="popt-"+i;
+    const n=document.createElement("b"); n.textContent=i+1;
+    const tx=document.createElement("span"); tx.textContent=String(o); if(d.dir==="h2a") tx.style.fontFamily="var(--aram)";
+    b.append(n,tx); b.onclick=()=>pAnswer(i); box.appendChild(b);
+  });
+  $("#pReveal").textContent=""; pMsg("בחרו תשובה! מהר יותר = יותר נקודות", COLORS[Math.max(0,P.d?P.d.roster.indexOf(P.name):0)%COLORS.length]);
+  sfx.reveal();
+  const tmax=+d.tmax||15; P.deadline=performance.now()+(+d.left||0)*1000;
+  clearInterval(P.tick);
+  P.tick=setInterval(()=>{
+    const left=Math.max(0,(P.deadline-performance.now())/1000);
+    $("#pTimer").style.transform=`scaleX(${left/tmax})`;
+    if(left<=0 && !P.answered){ P.answered=true; document.querySelectorAll("#pOpts .opt").forEach(x=>x.disabled=true); pMsg("נגמר הזמן...","var(--gold)"); clearInterval(P.tick); setTimeout(()=>{ if(P.curQ===d.q && !P.advance) startPoll(); },2500); }
+  },100);
+}
+function pAnswer(idx){
+  if(!P.claimed || P.curQ===null || P.answered || !P.room) return;
+  const b=$("#popt-"+idx); if(!b) return;
+  P.answered=true; document.querySelectorAll("#pOpts .opt").forEach(x=>x.disabled=true); b.classList.add("picked"); sfx.pop();
+  pMsg("שולח...","var(--muted)");
+  const q=P.curQ, send=()=>{ P.ansN=(P.ansN||0)+1; pSet({ans:{name:P.name,q,idx,n:P.ansN}}); };
+  send(); let tries=0; clearInterval(P.resend);
+  P.resend=setInterval(()=>{ if(P.curQ!==q || ++tries>6){ clearInterval(P.resend); return; } send(); },1500);
+}
+function onResult(d){
+  if(!P.claimed || !d || d.code!==P.code || d.to!==P.name || d.q!==P.curQ) return;
+  clearInterval(P.resend); clearInterval(P.tick); clearInterval(P.poll); P.poll=null;
+  const me=P.d ? P.d.roster.indexOf(P.name) : 0, color=COLORS[Math.max(0,me)%COLORS.length];
+  document.querySelectorAll("#pOpts .opt").forEach((b,k)=>{ b.disabled=true; b.classList.add(k===d.correct?"right":"dim"); if(k===d.idx && k!==d.correct) b.classList.add("wrong"); });
+  if(d.ok){ sfx.right(); const p=pick(PRAISE); stamp(p.t,p.e,`+${d.gain}`,color,"happy"); burst(innerWidth/2,innerHeight/2,color,110,1.1); if(d.streak>=3){ bookRain(20); abbrRain(14,color); } else bookRain(10); pMsg(d.streak>=2?`נכון! +${d.gain} · ${streakTitle(d.streak)}`:`נכון! +${d.gain}`,color); }
+  else if(d.timeout){ sfx.teiku(); stamp("תיקו!","לא הספקת לענות","","#ffc83d","sad"); pMsg("לא ענית בזמן","var(--gold)"); }
+  else { sfx.wrong(); const o=pick(OOPS); stamp(o.t,o.e,"","#ff4d6d","sad"); pMsg("לא נכון הפעם","var(--bad)"); }
+  $("#pReveal").textContent=`${d.word} = ${d.tr}`;
+  P.score=+d.score||0; $("#pScore").textContent=`${P.score} נקודות`;
+  const last=!!d.last;
+  P.advance=setTimeout(()=>{
+    P.advance=null; P.curQ=null;
+    if(last){ P.finished=true; pIdle("סיימת! ✓","מחכים שכולם יסיימו...","var(--good)"); }
+    else startPoll();
+  },2600);
+}
+
+/* ---------- fullscreen ---------- */
+const fsEl=document.documentElement;
+const fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+const fsSupported=!!(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen) && (document.fullscreenEnabled!==false || document.webkitFullscreenEnabled);
+function fsNote(msg){ document.querySelectorAll(".fsnote").forEach(n=>n.remove()); const n=document.createElement("div"); n.className="fsnote"; n.setAttribute("role","status"); n.textContent=msg; document.body.appendChild(n); setTimeout(()=>n.remove(),4000); }
+function fsLabel(){ const t=fsOn()?"יציאה ממסך מלא":"מסך מלא"; $("#fsBtn").textContent=t; $("#fsBtn2").textContent=t; }
+async function toggleFs(){
+  try{
+    if(fsOn()){ await (document.exitFullscreen||document.webkitExitFullscreen).call(document); }
+    else { await (fsEl.requestFullscreen||fsEl.webkitRequestFullscreen).call(fsEl); }
+  }catch(e){ fsNote("הדפדפן לא אישר מסך מלא כאן. אפשר ללחוץ F11 במחשב, או לפתוח את המשחק בלשונית נפרדת."); }
+  fsLabel();
+}
+if(fsSupported){ $("#fsBtn").hidden=false; $("#fsBtn2").hidden=false; }
+$("#fsBtn").onclick=toggleFs; $("#fsBtn2").onclick=toggleFs;
+document.addEventListener("fullscreenchange",fsLabel); document.addEventListener("webkitfullscreenchange",fsLabel);
+
+/* ---------- keyboard ---------- */
+addEventListener("keydown",e=>{
+  if(!$("#player").hidden){
+    if(e.repeat || (e.target instanceof Element && e.target.matches("input,textarea,select"))) return;
+    const pn={Digit1:0,Digit2:1,Digit3:2,Digit4:3,Numpad1:0,Numpad2:1,Numpad3:2,Numpad4:3}[e.code];
+    if(pn!==undefined){ e.preventDefault(); pAnswer(pn); }
+    return;
+  }
+  if($("#game").hidden || e.repeat) return;
+  if(e.target instanceof Element && e.target.matches("input,textarea,select")) return;
+  if(e.ctrlKey||e.metaKey||e.altKey) return;
+  if(e.code==="KeyF" && fsSupported){ e.preventDefault(); toggleFs(); return; }
+  if(remote()){ if((e.code==="Enter"||e.code==="NumpadEnter") && state==="lobby"){ e.preventDefault(); hostRun(); } return; }   // the admin's screen only shows the scores
+  const ti=teams.findIndex(t=>t.key.code===e.code);
+  if(ti>=0){ e.preventDefault(); doBuzz(ti); return; }
+  const n={Digit1:0,Digit2:1,Digit3:2,Digit4:3,Numpad1:0,Numpad2:1,Numpad3:2,Numpad4:3}[e.code];
+  if(n!==undefined){ e.preventDefault(); answer(n); return; }
+  if((e.code==="Enter"||e.code==="Space"||e.code==="NumpadEnter") && (state==="done"||state==="lobby")){ e.preventDefault(); $("#nextBtn").click(); }
+});
+
+renderWords(); renderTeamCfg(); show("gate"); prepareGate();
+})();
+</script>
+
+</body></html>
