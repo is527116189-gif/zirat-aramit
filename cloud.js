@@ -105,6 +105,7 @@ async function join(code,host){
 
 window.arena={
   signIn, library, teacher, join,
+  gate:code=>prove("gates",code),
   enter:code=>prove("members",code),
   adminLogin:pw=>prove("admins",pw),
   async stillAdmin(){ try{ await signIn(); await library.list(); return true; }catch(e){ return false; } },
