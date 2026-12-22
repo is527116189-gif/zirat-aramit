@@ -122,6 +122,20 @@ input[type=password]{width:100%;background:rgba(0,0,0,.28);border:1px solid var(
 .setuptitle{font-family:var(--display);font-size:1.25rem;color:var(--gold);text-align:left}
 .setuptitle small{display:block;font-family:var(--body);font-size:.8rem;color:var(--muted)}
 .libcard.preset{border-style:dashed}
+.stage .countdown{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--display);font-size:clamp(5rem,20vw,11rem);color:var(--gold);text-shadow:0 0 40px rgba(255,200,61,.7);pointer-events:none;z-index:5}
+.stage .countdown span{animation:cdpop .6s ease-out both}
+@keyframes cdpop{from{transform:scale(2.2);opacity:0}40%{opacity:1}to{transform:scale(.9);opacity:.15}}
+.stage .countdown small{display:block;font:700 1.2rem var(--body);color:var(--ink);text-shadow:none;margin-top:-10px}
+.stage.veil .word,.stage.veil .opts,.stage.veil .ask{visibility:hidden}
+.opt .cnt{position:absolute;left:48px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,.28);color:#fff;border-radius:99px;padding:2px 9px;font:800 .85rem var(--body);animation:pop .3s}
+.opt .bar{position:absolute;inset:auto 0 0 0;height:6px;border-radius:0 0 18px 18px;background:rgba(0,0,0,.35);transform-origin:right;transform:scaleX(var(--w,0));transition:transform .6s ease}
+.standings{margin:12px auto 0;max-width:520px}
+.standings li{padding:6px 12px}
+.standings .mv{font:800 .8rem var(--body);margin-inline-start:6px}
+.standings .up{color:var(--good)}.standings .down{color:var(--bad)}
+.report{max-width:900px;margin:0 auto 24px;text-align:right}
+.repgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:8px}
+.repgrid>*{min-width:0}
 .example-tag{display:inline-block;font-size:.75rem;background:var(--glass);border:1px dashed var(--line);border-radius:999px;padding:2px 10px;color:var(--muted);margin-inline-start:8px;font-weight:600}
 
 /* ---------- game stage ---------- */
@@ -365,6 +379,8 @@ a{color:#35c9ff}
           <select id="playMode"><option value="all">כולם עונים – מהיר מקבל יותר</option><option value="first">הראשון שלוחץ עונה</option></select></div>
         <div><label class="lbl" for="boardVis">מי רואה את לוח הניקוד (בכמה מחשבים)?</label>
           <select id="boardVis"><option value="all">כל התלמידים</option><option value="admin">רק המנהל</option></select></div>
+        <div><label class="lbl" for="cdOpt">ספירה לאחור לפני כל שאלה</label>
+          <select id="cdOpt"><option value="on">כן – 3, 2, 1</option><option value="off">לא</option></select></div>
         <div><label class="lbl" for="reactStyle">תגובה לתשובה</label>
           <select id="reactStyle"><option value="face">פרצוף החכם + ביטוי מהגמרא</option><option value="phrase">ביטוי מהגמרא בלבד (בלי פרצוף)</option></select></div>
       </div>
@@ -402,6 +418,7 @@ a{color:#35c9ff}
       <div class="buzzed" id="buzzed">מי ראשון? לחצו!</div>
       <div class="opts" id="opts"></div>
       <div class="reveal" id="reveal"></div>
+      <ol class="rest standings" id="miniBoard"></ol>
       <ol class="rest board" id="roundTable"></ol>
       <div class="ctrl" style="margin-top:12px"><button class="btn" id="nextBtn" type="button" hidden>השאלה הבאה ←</button></div>
     </div>
@@ -448,6 +465,13 @@ a{color:#35c9ff}
     <div class="endsub" id="endsub"></div>
     <div class="podium" id="podium"></div>
     <ol class="rest" id="rest"></ol>
+    <div class="panel report" id="report" hidden>
+      <span class="lbl">דו״ח למורה</span>
+      <div class="repgrid">
+        <div><span class="lbl small">התלמידים</span><ol class="rest" id="repStudents"></ol></div>
+        <div><span class="lbl small">המילים הקשות ביותר</span><ol class="rest" id="repWords"></ol><p class="hint" id="repNote"></p></div>
+      </div>
+    </div>
     <div class="row" style="justify-content:center">
       <button class="btn big" id="againBtn" type="button">סיבוב נוסף</button>
       <button class="btn ghost big" id="backBtn" type="button">חזרה להגדרות</button>
@@ -841,7 +865,7 @@ function renderLib(){
     c.append(nm,meta,acts); box.appendChild(c);
   });
 }
-function currentSettings(){ return {board:$("#boardVis").value,device:$("#deviceMode").value,play:$("#playMode").value,react:$("#reactStyle").value,qMode:$("#qMode").value,qReps:$("#qReps").value,qNum:$("#qNum").value,qTime:$("#qTime").value,mode:$("#mode").value}; }
+function currentSettings(){ return {cd:$("#cdOpt").value,board:$("#boardVis").value,device:$("#deviceMode").value,play:$("#playMode").value,react:$("#reactStyle").value,qMode:$("#qMode").value,qReps:$("#qReps").value,qNum:$("#qNum").value,qTime:$("#qTime").value,mode:$("#mode").value}; }
 function loadGame(g){
   words=g.words.map(x=>({...x})); isExample=false; sourceName=g.source||g.name; setActive(g.id);
   const st=g.settings||{};
@@ -851,6 +875,7 @@ function loadGame(g){
   if(st.qTime) $("#qTime").value=st.qTime;
   if(["a2h","h2a","mix"].includes(st.mode)) $("#mode").value=st.mode;
   if(st.react==="face"||st.react==="phrase") $("#reactStyle").value=st.react;
+  if(st.cd==="on"||st.cd==="off") $("#cdOpt").value=st.cd;
   if(st.play==="all"||st.play==="first"){ $("#playMode").value=st.play; showRules(); }
   if(st.device==="one"||st.device==="multi"){ $("#deviceMode").value=st.device; showMulti(); }
   if(st.board==="all"||st.board==="admin") $("#boardVis").value=st.board;
@@ -1146,6 +1171,8 @@ function renderTeamCfg(){
 }
 try{ const r=localStorage.getItem("aramaic-react"); if(r==="face"||r==="phrase") $("#reactStyle").value=r; }catch(e){}
 $("#reactStyle").onchange=save;
+try{ const c=localStorage.getItem("aramaic-cd"); if(c==="on"||c==="off") $("#cdOpt").value=c; }catch(e){}
+$("#cdOpt").onchange=()=>{ try{ localStorage.setItem("aramaic-cd",$("#cdOpt").value); }catch(e){} save(); };
 const RULES={all:"כל תלמיד לוחץ על המקש שלו (או על הכפתור שלו) כשהוא יודע, ובוחר תשובה. כל מי שענה נכון בזמן מקבל נקודות: מי שלחץ מהר מקבל עד 150, ומי שלחץ ברגע האחרון 50. רצף תשובות נכונות מכפיל. טעות לא מורידה נקודות.",
   first:"מי שלוחץ ראשון (המקש שלו או הכפתור שלו) עונה. תשובה נכונה: 100 נקודות + בונוס מהירות + כפולת רצף. טעות: מינוס 50 והתור עובר לשאר המשתתפים."};
 function showRules(){ $("#rulesHint").textContent=RULES[$("#playMode").value]||RULES.all; }
@@ -1172,6 +1199,12 @@ $("#newStudent").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventD
 $("#qMode").onchange=()=>{ $("#qNum").hidden = $("#qMode").value!=="num"; $("#qReps").hidden = $("#qMode").value!=="rep"; if(!$("#qNum").hidden) $("#qNum").focus(); };
 
 /* ---------- game logic ---------- */
+let stats={items:new Map(),people:new Map()}, prevRank=new Map(), cdTimer=null;
+function track(i,item,ok){
+  const k=item.w+"\u0001"+item.t, it=stats.items.get(k)||{w:item.w,t:item.t,tries:0,right:0};
+  it.tries++; if(ok) it.right++; stats.items.set(k,it);
+  const name=teams[i]?teams[i].name:"", pp=stats.people.get(name)||{tries:0,right:0}; pp.tries++; if(ok) pp.right++; stats.people.set(name,pp);
+}
 let qs=[], qi=0, state="idle", buzzedTeam=null, locked=new Set(), current=null;
 // "all" mode: everyone may answer; the moment you press your key is your time
 let playMode="all", queue=[], activeP=null, answers=new Map(), activeTimer=null;
@@ -1192,7 +1225,7 @@ function startGame(){
   if(!teams.length){ startMsg("סמנו לפחות תלמיד אחד שמשתתף היום.","err"); return; }
   playMode = $("#playMode").value==="first" && !remote() ? "first" : "all";   // several computers always use "everyone answers"
   ac(); clearInterval(fwTimer); parts=[];
-  teams.forEach(t=>{t.score=0;t.streak=0;t.correct=0;});
+  teams.forEach(t=>{t.score=0;t.streak=0;t.correct=0;}); stats={items:new Map(),people:new Map()}; prevRank=new Map();
   timeMax=Math.max(5,Math.min(60,Math.round(+$("#qTime").value)||15)); $("#qTime").value=timeMax;
   let n;
   if($("#qMode").value==="all") n=pool.length;               // every word once
@@ -1253,11 +1286,13 @@ function animateScore(i,to){
   requestAnimationFrame(step);
 }
 
-function stopTimers(){ clearInterval(timerId); clearTimeout(answerTimer); timerId=null; answerTimer=null; }
+function stopTimers(){ clearInterval(timerId); clearTimeout(answerTimer); clearTimeout(cdTimer); timerId=null; answerTimer=null; cdTimer=null; }
 function nextQ(){
   stopTimers();
   if(qi>=qs.length){ endGame(); return; }
-  current=qs[qi]; buzzedTeam=null; locked=new Set(); state="open";
+  current=qs[qi]; buzzedTeam=null; locked=new Set(); state="ready";
+  // movement arrows only once there is a real standing to move from
+  prevRank = teams.some(t=>t.score>0) ? new Map(teams.map(t=>[t.name,1+teams.filter(o=>o.score>t.score).length])) : new Map();
   clearTimeout(activeTimer); queue=[]; activeP=null; answers=new Map(); lastGains=[]; $("#roundTable").textContent="";
   $("#qcount").textContent=`שאלה ${qi+1} מתוך ${qs.length}`;
   const prompt = current.dir==="a2h" ? current.item.w : current.item.t;
@@ -1275,7 +1310,23 @@ function nextQ(){
     if(current.dir==="h2a") tx.style.fontFamily="var(--aram)";
     b.append(n,tx); b.onclick=()=>answer(i); box.appendChild(b);
   });
-  updateBuzzers(); sfx.reveal();
+  $("#miniBoard").textContent="";
+  updateBuzzers();
+  // "get ready": 3, 2, 1 – then the question shows and the clock starts
+  const st=$("#stage"); st.classList.add("veil"); $("#timerBar").style.transform="scaleX(1)";
+  st.querySelector(".countdown")?.remove();
+  const cd=document.createElement("div"); cd.className="countdown"; st.appendChild(cd);
+  let n=3;
+  if($("#cdOpt").value==="off"){ cd.remove(); st.classList.remove("veil"); state="open"; startClock(); return; }
+  const tick=()=>{
+    if(state!=="ready"){ cd.remove(); st.classList.remove("veil"); return; }
+    if(n>0){ cd.innerHTML=""; const sp=document.createElement("span"); sp.textContent=n; const sm=document.createElement("small"); sm.textContent=n===3?`שאלה ${qi+1}`:"התכוננו"; sp.appendChild(sm); cd.appendChild(sp); tone(n===1?660:440,.12,"triangle",.12); n--; cdTimer=setTimeout(tick,650); return; }
+    cd.remove(); st.classList.remove("veil"); state="open"; startClock();
+  };
+  tick();
+}
+function startClock(){
+  sfx.reveal();
   deadline=performance.now()+timeMax*1000; lastTick=-1; setTimer();
   timerId=setInterval(()=>{
     const left=timeLeft(); setTimer();
@@ -1307,7 +1358,7 @@ function answer(idx){
   const i=buzzedTeam, t=teams[i], ok=current.opts[idx]===current.item;
   if(ok){
     state="done"; stopTimers();
-    t.streak++; t.correct++;
+    t.streak++; t.correct++; track(i,current.item,true);
     const mult=Math.min(3,1+(t.streak-1)*.5);
     const gain=Math.round((100+Math.round(timeLeft()/timeMax*50))*mult);
     t.score+=gain; animateScore(i,t.score);
@@ -1315,7 +1366,7 @@ function answer(idx){
     teams.forEach((o,k)=>{ if(k!==i) o.streak=0; });
     celebrate(t,i,btn,gain);
     finishQ();
-  }else{ btn.classList.add("wrong"); btn.disabled=true; wrongFor(i,btn); }
+  }else{ track(i,current.item,false); btn.classList.add("wrong"); btn.disabled=true; wrongFor(i,btn); }
 }
 
 function celebrate(t,i,btn,gain){
@@ -1375,19 +1426,26 @@ function answerAll(idx){
 }
 function revealAll(){
   if(state==="done"||state==="idle") return;
-  state="done"; clearInterval(timerId); timerId=null; clearTimeout(activeTimer); activeP=null; queue=[];
+  state="done"; clearInterval(timerId); timerId=null; clearTimeout(cdTimer); cdTimer=null; clearTimeout(activeTimer); activeP=null; queue=[];
   const idx=current.opts.indexOf(current.item);
   document.querySelectorAll(".opt").forEach((b,k)=>{ b.disabled=true; b.classList.add(k===idx?"right":"dim"); });
+  const counts=current.opts.map(()=>0); let total=0;
+  answers.forEach(a=>{ if(a.idx>=0){ counts[a.idx]++; total++; } });
+  document.querySelectorAll("#opts .opt").forEach((b,k)=>{
+    const c=document.createElement("span"); c.className="cnt"; c.textContent=counts[k]===1?"1 בחר":`${counts[k]} בחרו`;
+    const bar=document.createElement("i"); bar.className="bar"; bar.style.setProperty("--w",total?counts[k]/total:0);
+    b.append(c,bar);
+  });
   const results=[]; lastGains=teams.map(()=>0);
   teams.forEach((t,i)=>{
     const a=answers.get(i);
     if(a && a.idx===idx){
-      t.streak++; t.correct++;
+      t.streak++; t.correct++; track(i,current.item,true);
       const mult=Math.min(3,1+(t.streak-1)*.5), speed=Math.max(0,1-a.t/timeMax);
       const gain=Math.round((50+100*speed)*mult);       // 50 for a last-second answer, up to 150 for an instant one
       t.score+=gain; animateScore(i,t.score); floatText($("#buzz-"+i),"+"+gain,t.color);
       results.push({t,i,gain,time:a.t}); lastGains[i]=gain;
-    } else { t.streak=0; if(a) floatText($("#buzz-"+i),"✗","#ff4d6d"); }
+    } else { t.streak=0; if(a){ track(i,current.item,false); floatText($("#buzz-"+i),"✗","#ff4d6d"); } }
   });
   results.sort((a,b)=>a.time-b.time);
   const st=$("#stage");
@@ -1431,14 +1489,30 @@ function revealAnswer(){
   document.querySelectorAll(".opt").forEach((b,k)=>{ b.disabled=true; if(k===idx) b.classList.add("right"); else b.classList.add("dim"); });
   teams.forEach(t=>t.streak=0); finishQ();
 }
+function renderStandings(){
+  const box=$("#miniBoard"); box.textContent="";
+  if(remote() || teams.length<2) return;
+  const placeOf=t=>1+teams.filter(o=>o.score>t.score).length;
+  [...teams].sort((a,b)=>b.score-a.score).slice(0,5).forEach((t,j)=>{
+    const li=document.createElement("li"); li.style.setProperty("--c",t.color); li.style.animationDelay=(j*.06)+"s";
+    const p=document.createElement("span"); p.className="p"; const now=placeOf(t); p.textContent=now;
+    const n=document.createElement("span"); n.textContent=t.name;
+    const was=prevRank.get(t.name);
+    if(was && was!==now && t.score>0){ const mv=document.createElement("span"); mv.className="mv "+(now<was?"up":"down"); mv.textContent=now<was?`▲ ${was-now}`:`▼ ${now-was}`; n.appendChild(mv); }
+    const sc=document.createElement("span"); sc.className="s"; sc.textContent=t.score;
+    li.append(p,n,sc); box.appendChild(li);
+  });
+}
 function finishQ(){
   buzzedTeam=null; updateBuzzers();
+  $("#stage").classList.remove("veil"); $("#stage .countdown")?.remove();
+  renderStandings();
   $("#reveal").textContent=`${current.item.w} = ${current.item.t}`;
   $("#nextBtn").hidden=false; $("#nextBtn").textContent = qi+1>=qs.length ? "לתוצאות!" : "השאלה הבאה ←";
   $("#nextBtn").focus({preventScroll:true});
 }
 $("#nextBtn").onclick=()=>{ if(state==="lobby"){ qi=0; nextQ(); return; } if(state!=="done") return; qi++; nextQ(); };
-$("#skipBtn").onclick=()=>{ if(state==="done"){ qi++; nextQ(); } else if(state!=="idle"){ if(playMode==="all") revealAll(); else { setBuzzed("דילגנו","var(--muted)"); revealAnswer(); } } };
+$("#skipBtn").onclick=()=>{ if(state==="done"){ qi++; nextQ(); } else if(state==="ready"){ stopTimers(); state="open"; $("#stage").classList.remove("veil"); $("#stage .countdown")?.remove(); playMode==="all"?revealAll():revealAnswer(); } else if(state!=="idle"){ if(playMode==="all") revealAll(); else { setBuzzed("דילגנו","var(--muted)"); revealAnswer(); } } };
 $("#quitBtn").onclick=endGame;
 
 function endGame(){
@@ -1473,9 +1547,37 @@ function endGame(){
     const s=document.createElement("span"); s.className="s"; s.textContent=t.score;
     li.append(p,n,s); rest.appendChild(li);
   });
-  sfx.fanfare(); bookRain(30); $("#roundTable").textContent=""; scheduleBroadcast();
+  renderReport();
+  sfx.fanfare(); bookRain(30); $("#roundTable").textContent=""; $("#miniBoard").textContent=""; scheduleBroadcast();
   clearInterval(fwTimer); let k=0;
   fwTimer=setInterval(()=>{ burst(innerWidth*(.15+Math.random()*.7),innerHeight*(.15+Math.random()*.35),top.color,110,1); sfx.pop(); if(++k>9) clearInterval(fwTimer); },350);
+}
+function renderReport(){
+  const items=[...stats.items.values()];
+  $("#report").hidden=!items.length;
+  if(!items.length) return;
+  const sb=$("#repStudents"); sb.textContent="";
+  teams.map(t=>({t,p:stats.people.get(t.name)||{tries:0,right:0}}))
+    .sort((a,b)=>b.p.right-a.p.right || a.p.tries-b.p.tries)
+    .forEach(({t,p})=>{
+      const li=document.createElement("li"); li.style.setProperty("--c",t.color);
+      const pc=document.createElement("span"); pc.className="p"; pc.textContent=p.tries?Math.round(p.right/p.tries*100)+"%":"–";
+      const n=document.createElement("span"); n.textContent=t.name+" ";
+      const sm=document.createElement("small"); sm.textContent=p.tries?`${p.right} נכונות מתוך ${p.tries} תשובות`:"לא ענה"; n.appendChild(sm);
+      const sc=document.createElement("span"); sc.className="s"; sc.textContent=t.score;
+      li.append(pc,n,sc); sb.appendChild(li);
+    });
+  const wb=$("#repWords"); wb.textContent="";
+  const hard=items.filter(x=>x.tries>0).sort((a,b)=>a.right/a.tries-b.right/b.tries || b.tries-a.tries).slice(0,5);
+  hard.forEach(x=>{
+    const li=document.createElement("li"); li.style.setProperty("--c","#ff6b6b");
+    const pc=document.createElement("span"); pc.className="p"; pc.textContent=Math.round(x.right/x.tries*100)+"%";
+    const n=document.createElement("span"); n.textContent=x.w+" ";
+    const sm=document.createElement("small"); sm.textContent="= "+x.t; n.appendChild(sm);
+    const sc=document.createElement("span"); sc.className="s"; sc.textContent=`${x.right}/${x.tries}`;
+    li.append(pc,n,sc); wb.appendChild(li);
+  });
+  $("#repNote").textContent = hard.length && hard[0].right===hard[0].tries ? "כל המילים נענו נכון – יפה מאוד!" : "כדאי לחזור על המילים האלה בשיעור הבא.";
 }
 $("#againBtn").onclick=()=>startClick();
 $("#backBtn").onclick=()=>{ clearInterval(fwTimer); show("setup"); scheduleBroadcast(); };
@@ -1577,9 +1679,12 @@ function settle(i,idx,el){
   const s=S[i], t=teams[i], c=qs[s.q];
   const correct=c.opts.indexOf(c.item), ok=idx===correct; let gain=0;
   clearTimeout(s.timer);
+  track(i,c.item,ok);
   if(ok){ t.streak++; t.correct++; const mult=Math.min(3,1+(t.streak-1)*.5); gain=Math.round((50+100*Math.max(0,1-el/timeMax))*mult); t.score+=gain; }
   else t.streak=0;
-  const res={code:gameCode,to:t.name,q:s.q,correct,idx,ok,gain,score:t.score,streak:t.streak,timeout:idx<0,last:s.q+1>=qs.length,word:c.item.w,tr:c.item.t};
+  const above=teams.filter(o=>o.score>t.score), rank=1+above.length;
+  const next=above.length ? above.reduce((a,b)=>b.score<a.score?b:a) : null;
+  const res={rank,gap:next?next.score-t.score:0,ahead:next?next.name:"",code:gameCode,to:t.name,q:s.q,correct,idx,ok,gain,score:t.score,streak:t.streak,timeout:idx<0,last:s.q+1>=qs.length,word:c.item.w,tr:c.item.t};
   s.lastRes=res; s.last={ok,gain,timeout:idx<0}; s.q++; s.sentAt=null;
   gameRoom.emit("res",res).catch(()=>{});
   if(ok) sfx.pop();
@@ -1803,6 +1908,11 @@ function onResult(d){
   else if(d.timeout){ sfx.teiku(); stamp("תיקו!","לא הספקת לענות","","#ffc83d","sad"); pMsg("לא ענית בזמן","var(--gold)"); }
   else { sfx.wrong(); const o=pick(OOPS); stamp(o.t,o.e,"","#ff4d6d","sad"); pMsg("לא נכון הפעם","var(--bad)"); }
   $("#pReveal").textContent=`${d.word} = ${d.tr}`;
+  if(Number.isInteger(d.rank) && d.rank>0){
+    const line=document.createElement("div"); line.className="hint"; line.style.fontWeight="800"; line.style.fontSize="1.05rem";
+    line.textContent = d.rank===1 ? "אתה במקום הראשון!" : `אתה במקום ${d.rank}` + (d.ahead && d.gap>0 ? ` · חסרות לך ${d.gap} נקודות כדי לעקוף את ${d.ahead}` : "");
+    $("#pReveal").appendChild(line);
+  }
   P.score=+d.score||0; $("#pScore").textContent=`${P.score} נקודות`;
   const last=!!d.last;
   P.advance=setTimeout(()=>{
