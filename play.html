@@ -130,6 +130,8 @@ input[type=password]{width:100%;background:rgba(0,0,0,.28);border:1px solid var(
 .report{max-width:900px;margin:0 auto 24px;text-align:right}
 .repgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:8px}
 .repgrid>*{min-width:0}
+body.locked .wrap>section:not(#entry),body.locked header .row{display:none!important}
+body:not(.locked) #entry{display:none}
 .example-tag{display:inline-block;font-size:.75rem;background:var(--glass);border:1px dashed var(--line);border-radius:999px;padding:2px 10px;color:var(--muted);margin-inline-start:8px;font-weight:600}
 
 /* ---------- game stage ---------- */
@@ -237,6 +239,18 @@ a{color:#35c9ff}
   </header>
 
   <!-- ============ SETUP ============ -->
+  <!-- ============ ENTRY CODE: once per computer ============ -->
+  <section id="entry">
+    <div class="panel" style="max-width:440px;margin:0 auto">
+      <label class="lbl" for="entryCode">קוד כניסה</label>
+      <div class="row"><input type="password" id="entryCode" inputmode="numeric" autocomplete="off" style="flex:1 1 160px;width:auto;font-size:1.4rem;text-align:center;letter-spacing:.25em">
+        <button class="btn" id="entryBtn" type="button">כניסה</button></div>
+      <div class="status" id="entryStatus" role="status"></div>
+      <p class="hint">את הקוד מקבלים מהמורה. בכל מחשב מקלידים אותו פעם אחת.</p>
+    </div>
+  </section>
+  <script>document.body.classList.add("locked");</script>
+
   <!-- ============ GATE: who is at this computer? ============ -->
   <section id="gate">
     <div class="gate">
@@ -1945,6 +1959,36 @@ addEventListener("keydown",e=>{
 });
 
 renderWords(); renderTeamCfg(); show("gate"); prepareGate();
+})();
+</script>
+
+<script>
+/* Entry code for the whole page. Only a slow salted fingerprint of the code is here (this file is public);
+   a computer that typed the right code keeps the fingerprint and is not asked again. */
+(() => {
+  const SALT="df6d29278be5dbf090e7f1bf9c54afa2", ITER=300000, WANT="a557cb4cc3f7504960e79592f9d95c8b995f230549039ee6e38334ab823480f2", KEY="aramaic-play-entry";
+  const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+  const unhex=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
+  async function fp(code){
+    const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(code),"PBKDF2",false,["deriveBits"]);
+    return hex(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:unhex(SALT),iterations:ITER},k,256));
+  }
+  const unlock=()=>{ document.body.classList.remove("locked"); };
+  let saved=""; try{ saved=localStorage.getItem(KEY)||""; }catch(e){}
+  if(saved===WANT) unlock();
+  const st=(m,k)=>{ const el=document.getElementById("entryStatus"); el.textContent=m; el.className="status"+(k?" "+k:""); };
+  const go=async()=>{
+    const inp=document.getElementById("entryCode"), v=inp.value.trim();
+    if(!v){ st("הקלידו את קוד הכניסה.","err"); inp.focus(); return; }
+    const b=document.getElementById("entryBtn"); b.disabled=true; st("בודק...");
+    try{
+      if(await fp(v)===WANT){ try{ localStorage.setItem(KEY,WANT); }catch(e){} st("",""); inp.value=""; unlock(); }
+      else { st("הקוד לא נכון.","err"); inp.select(); }
+    }catch(e){ st("הדפדפן הזה לא יכול לבדוק את הקוד. נסו בדפדפן אחר, למשל כרום.","err"); }
+    finally{ b.disabled=false; }
+  };
+  document.getElementById("entryBtn").onclick=go;
+  document.getElementById("entryCode").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); go(); } });
 })();
 </script>
 </body></html>
